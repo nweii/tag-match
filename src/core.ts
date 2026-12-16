@@ -1,5 +1,5 @@
 // Selects eligible tags and constructs independent tag judgments with explicit coverage.
-import { type Config, record } from './config.ts';
+import { type Config, modelIdError, record } from './config.ts';
 import { decisionRequest, type EvaluationRequest, type TagQuestion } from './decision-protocol.ts';
 import { resolveProvider } from './provider.ts';
 
@@ -195,6 +195,9 @@ export function sampleBody(body: string, maxChars: number): { text: string; trun
 export function buildBatches(note: Note, pool: CandidatePool, config: Config): {
   batches: TagBatch[]; truncated: boolean; sentChars: number;
 } {
+  const { model, protocol } = resolveProvider(config);
+  const error = modelIdError(config.provider, model);
+  if (error) throw new Error(error);
   const definitions = parseDefinitions(config.definitions);
   const sampled = sampleBody(note.body, config.maxBodyChars);
   const state = {
@@ -208,7 +211,6 @@ export function buildBatches(note: Note, pool: CandidatePool, config: Config): {
   const stateBytes = jsonBytes(state);
   if (stateBytes > 28000) throw new Error('Note context is too large. Reduce note characters or tagging guidance.');
   const batches: TagBatch[] = [];
-  const { model, protocol } = resolveProvider(config);
   // Clef's serving schema caps questions at 64 (https://developers.cloudflare.com/ai/models/@cf/cloudflare/clef-flash/).
   // This also applies to the PrimeIntellect Clef route; OpenRouter itself has no universal 64-question cap.
   const maxQuestions = config.provider === 'openrouter'

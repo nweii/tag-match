@@ -114,7 +114,7 @@ To set up the CLI on desktop:
 2. Choose **Check CLI status** to confirm the installation.
 3. Use **Copy agent instruction** to give your agent the installed guide's location.
 
-Obsidian updates the plugin separately from the CLI. Tag Match offers a CLI update when the installed companion does not match the plugin.
+Obsidian updates the plugin separately from the CLI. When Tag Match loads, it checks the installed CLI locally. If the companion code has changed, a notice points you to **Settings → Tag Match → Copy CLI update command**. Paste the command into a terminal (PowerShell on Windows) and press Enter. When it finishes, select **Check CLI status** in Tag Match settings.
 
 The [agent guide](./docs/agent-cli.md) covers commands, bulk tagging and undo, credentials, and use without Obsidian.
 

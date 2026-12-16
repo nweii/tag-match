@@ -1,7 +1,7 @@
 // Defines searchable native Obsidian settings for candidate coverage and tagging conventions.
 import { type App, FileSystemAdapter, Modal, Notice, Platform, PluginSettingTab, SearchComponent, SecretComponent, type Setting, SliderComponent, type SettingDefinitionItem } from 'obsidian';
 import type TagMatchPlugin from './main.ts';
-import { type Config, DEFAULTS, normalizeConfig, PROVIDER_NAMES } from './config.ts';
+import { type Config, DEFAULTS, modelIdError, normalizeConfig, PROVIDER_NAMES } from './config.ts';
 import { selectCandidates, parseDefinitions, parseOnlyTags, normalizeTag, tagKey, type CandidatePool, type TagCount } from './core.ts';
 import { inventory } from './vault.ts';
 import { PROVIDERS, resolveProvider } from './provider.ts';
@@ -49,6 +49,21 @@ class VocabularyModal extends Modal {
 type SettingKey = keyof Config;
 type SelectionDisplayKind = 'default' | 'percentage' | 'number' | 'mix' | 'mix-left' | 'mix-right' | 'summary';
 const selectionDisplayClass = (kind: SelectionDisplayKind) => `tag-match-selection-${kind}`;
+
+function hasCliUpdate(status: AgentCliStatus, version: string): boolean {
+  return status.kind === 'different' && !!status.version && (compareVersions(status.version, version) ?? 1) <= 0;
+}
+
+export function notifyCliUpdate(plugin: TagMatchPlugin, identity: string): void {
+  const { app, manifest, agentCliStatus } = plugin;
+  if (manifest.id !== 'tag-match' || !hasCliUpdate(agentCliStatus, manifest.version)) return;
+  const key = 'tag-match-cli-update-notified';
+  try {
+    if (app.loadLocalStorage(key) === identity) return;
+    new Notice('Tag Match CLI update available. Copy the update command in Tag Match settings to keep agent features in sync with the plugin.', 12000);
+    app.saveLocalStorage(key, identity);
+  } catch { /* Settings still show the update if device storage is unavailable. */ }
+}
 
 function cliStatusNotice(status: AgentCliStatus): string {
   if (status.kind === 'missing') return 'Tag Match CLI not found in the plugin folder.';
@@ -100,6 +115,8 @@ export class TagMatchSettingsTab extends PluginSettingTab {
   getControlValue(key: string): unknown { return this.plugin.settings[key as SettingKey]; }
 
   async setControlValue(key: string, value: unknown) {
+    const provider = PROVIDER_NAMES.find(name => PROVIDERS[name].modelField === key);
+    if (provider && (typeof value !== 'string' || modelIdError(provider, value))) return;
     this.plugin.settings = normalizeConfig({ ...this.plugin.settings, [key]: value });
     await this.plugin.saveSettings();
     if (['poolMode', 'poolPercent', 'poolCount', 'minimumUses', 'mostUsedPercent', 'onlyTags', 'excludedTags'].includes(key)) {
@@ -181,7 +198,9 @@ export class TagMatchSettingsTab extends PluginSettingTab {
     const disclosure = intro.createEl('p');
     disclosure.appendText('Analysis sends note content and tagging context to ');
     disclosure.createEl('a', { text: provider.label, attr: { href: providerUrl } });
-    disclosure.appendText(` using ${provider.model}.`);
+    disclosure.appendText(modelIdError(provider.name, provider.model)
+      ? '. Enter a valid model ID below before running an analysis.'
+      : ` using ${provider.model}.`);
     const connection = createFragment();
     connection.appendText('Connect through ');
     Object.values(PROVIDERS).forEach((spec, index, all) => {
@@ -212,22 +231,29 @@ export class TagMatchSettingsTab extends PluginSettingTab {
       : cliStatus.version ? compareVersions(cliStatus.version, this.plugin.manifest.version) : null;
     const agentInstruction = agentSetup && cliInstalled
       ? buildAgentInstruction(agentSetup.guidePath) : null;
+    const updateAvailable = !development && !!agentSetup && hasCliUpdate(cliStatus, this.plugin.manifest.version);
+    const instructions = `Paste the command into ${Platform.isWin ? 'PowerShell' : 'a terminal'} and press Enter. When it finishes, return here and select “Check CLI status”.`;
     const cliDescription = !agentSetup
       ? 'The optional agent CLI requires Node.js and a terminal on a desktop computer.'
       : development && cliStatus.kind !== 'current'
         ? 'Install the matching development CLI with the development build installer.'
       : cliStatus.kind === 'missing'
-        ? `Requires Node.js 22 or later. Copy the install command and run it in ${Platform.isWin ? 'PowerShell' : 'a terminal'}. Then check CLI status.`
+        ? `Requires Node.js 22 or later. Copy the install command. ${instructions}`
         : cliStatus.kind === 'current'
           ? `${cliLabel} installed. Up to date for this plugin.`
           : cliStatus.kind === 'newer'
             ? `${cliLabel} installed. It is newer than this plugin (${this.plugin.manifest.version}).`
           : cliStatus.kind === 'different'
-            ? `${cliLabel} installed. ${comparison !== null ? 'An optional CLI update is available for this plugin.' : 'It differs from this plugin’s companion CLI, but its version cannot be compared.'}`
+            ? `${cliLabel} installed. ${comparison !== null ? 'Update the CLI to keep agent features in sync with the plugin.' : 'It differs from this plugin’s companion CLI, but its version cannot be compared.'}`
             : `${cliLabel} installed. Tag Match can’t tell whether it matches this plugin’s companion CLI.${comparison !== null ? ' You can reinstall it with the update command.' : ''}`;
     const cliDescriptionContent = agentSetup && cliInstalled ? createFragment() : cliDescription;
     if (agentSetup && cliInstalled && typeof cliDescriptionContent !== 'string') {
+      if (updateAvailable) cliDescriptionContent.createEl('strong', { text: `CLI update available for Tag Match ${this.plugin.manifest.version}. ` });
       cliDescriptionContent.appendText(cliDescription);
+      if (!development && comparison !== null && comparison <= 0 && (updateAvailable || cliStatus.kind === 'unknown')) {
+        cliDescriptionContent.createEl('br');
+        cliDescriptionContent.appendText(instructions);
+      }
       cliDescriptionContent.createEl('br');
       cliDescriptionContent.createEl('code', { cls: 'tag-match-cli-path', text: agentSetup.cliPath });
     }
@@ -253,7 +279,7 @@ export class TagMatchSettingsTab extends PluginSettingTab {
               } },
             { name: `${spec.label} model`, desc: modelDescription(spec.label, spec.modelsUrl), visible,
               control: { type: 'text' as const, key: spec.modelField, placeholder: DEFAULTS[spec.modelField],
-                validate: (value: string) => value.trim() ? undefined : `Enter a model ID for ${spec.label}.` } },
+                validate: (value: string) => modelIdError(name, value) } },
           ];
         }),
         { name: 'Use Tag Match with agents', desc: cliDescriptionContent,
@@ -277,8 +303,8 @@ export class TagMatchSettingsTab extends PluginSettingTab {
               catch { new Notice('Could not copy the agent instruction.'); }
             }));
             if (showCliCommand) {
-              setting.addButton(button => button.setButtonText(agentInstruction ? 'Copy CLI update command' : 'Copy install command').onClick(async () => {
-                try { await activeWindow.navigator.clipboard.writeText(agentSetup.installCommand); new Notice(`${agentInstruction ? 'Update' : 'Install'} command copied.`); }
+              setting.addButton(button => (updateAvailable ? button.setCta() : button).setButtonText(agentInstruction ? 'Copy CLI update command' : 'Copy install command').onClick(async () => {
+                try { await activeWindow.navigator.clipboard.writeText(agentSetup.installCommand); new Notice(`${agentInstruction ? 'Update' : 'Install'} command copied. ${instructions}`, 12000); }
                 catch { new Notice('Could not copy the command. Open the preview and copy it instead.'); }
               }));
               const details = setting.controlEl.createEl('details', { cls: 'tag-match-agent-preview' });
@@ -390,12 +416,18 @@ export class TagMatchSettingsTab extends PluginSettingTab {
           aliases: ['note body characters'], control: { type: 'number', key: 'maxBodyChars', min: 200, max: 24000, step: 1,
             validate: value => Number.isInteger(value) && value >= 200 && value <= 24000 ? undefined : 'Enter a whole number from 200 to 24,000.' } },
       ] },
-      { type: 'group', heading: 'About', items: [
-        { name: development ? 'Tag Match Dev' : 'Tag Match', render: setting => {
-          setting.descEl.appendText(`Version ${this.plugin.manifest.version}${development ? ` · Development build ${this.plugin.buildIdentifier || 'unknown'}` : ''} · Created by `);
-          setting.descEl.createEl('a', { text: 'Nathan Cheng', href: 'https://nathancheng.work/' });
-          setting.descEl.appendText('.');
-        } },
+      { type: 'group', items: [
+        { name: 'Created by Nathan Cheng', aliases: ['About', 'More tools', 'Buy me a coffee'],
+          desc: `Version ${this.plugin.manifest.version}${development ? ` · Development build ${this.plugin.buildIdentifier || 'unknown'}` : ''}`,
+          render: setting => {
+            setting.setClass('tag-match-setting-centered');
+            setting.addButton(button => button.setButtonText('More tools').onClick(() => {
+              activeWindow.open('https://thirdwind.fyi/');
+            }));
+            setting.addButton(button => button.setButtonText('Buy me a coffee').onClick(() => {
+              activeWindow.open('https://buymeacoffee.com/nthnwei');
+            }));
+          } },
         { name: 'Feedback', render: setting => {
           setting.setClass('tag-match-setting-centered');
           setting.addButton(button => button.setButtonText('Report issue').onClick(() => {

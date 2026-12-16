@@ -6,7 +6,7 @@ import { type Transport } from './client.ts';
 import { applySuggestions, inventory, readNote } from './vault.ts';
 import { suggest } from './client.ts';
 import { thinNoteMessage } from './core.ts';
-import { TagMatchSettingsTab } from './settings.ts';
+import { notifyCliUpdate, TagMatchSettingsTab } from './settings.ts';
 import { ReviewModal } from './review.ts';
 import { BulkTagModal, filesInScope } from './bulk-modal.ts';
 import { resolveAgentCliStatus, type AgentCliStatus } from './agent-instruction.ts';
@@ -73,6 +73,9 @@ export default class TagMatchPlugin extends Plugin {
     if (migrated.changed) await this.saveData(persistedConfig(this.settings));
     await this.refreshAgentCliStatus();
     this.addSettingTab(new TagMatchSettingsTab(this.app, this));
+    if (typeof __TAG_MATCH_CLI_IDENTITY__ === 'string' && this.agentCliStatus.kind === 'different') {
+      this.app.workspace.onLayoutReady(() => notifyCliUpdate(this, __TAG_MATCH_CLI_IDENTITY__));
+    }
     this.addCommand({ id: 'find-matching-tags', name: 'Suggest tags for current note…',
       checkCallback: checking => {
         if (!this.app.workspace.getActiveFile()) return false;

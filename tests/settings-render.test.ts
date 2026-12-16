@@ -1,9 +1,9 @@
 // Exercises observable settings controls through a lightweight Obsidian runtime boundary.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FileSystemAdapter, Platform, Setting } from 'obsidian';
+import { FileSystemAdapter, Notice, Platform, Setting } from 'obsidian';
 import { DEFAULTS, type Config } from '../src/config.ts';
-import { TagMatchSettingsTab } from '../src/settings.ts';
+import { notifyCliUpdate, TagMatchSettingsTab } from '../src/settings.ts';
 
 interface Definition { name?: string; desc?: unknown; items?: Definition[]; render?: (setting: Setting) => void; control?: { options?: Record<string, string>; validate?: (value: string) => string | undefined }; visible?: () => boolean }
 interface RenderElement { textContent: string; open: boolean; value?: unknown; all(tag: string): RenderElement[]; click?(): Promise<void>; change?(value: unknown): Promise<void> }
@@ -135,7 +135,7 @@ test('different and unknown CLI builds offer an update command', () => {
     assert.ok(definition);
     const setting = renderElement(rendered(state.tab, definition));
     if (kind === 'different') assert.match((definition.desc as Fragment).textContent,
-      /CLI 0\.0\.9 installed\. An optional CLI update is available/);
+      /CLI update available for Tag Match 0\.1\.2.*CLI 0\.0\.9 installed.*in sync.*Paste the command into a terminal.*Check CLI status/);
     else assert.match((definition.desc as Fragment).textContent, /can’t tell whether it matches this plugin/);
     assert.equal(setting.all('button')[2]?.textContent, 'Copy CLI update command');
     assert.equal(setting.all('details')[0]?.all('summary')[0]?.textContent, 'Preview CLI update command');
@@ -257,7 +257,7 @@ test('development settings identify the build and avoid unpublished release down
   assert.equal(renderElement(agent).all('button').length, 1);
   assert.equal(renderElement(agent).all('details').length, 0);
   assert.match(String(items.find(item => item.name === 'Use Tag Match with agents')!.desc), /development build installer/);
-  const about = items.filter(item => item.name === 'Tag Match Dev').at(-1)!;
+  const about = items.find(item => item.name === 'Created by Nathan Cheng')!;
   assert.match(renderElement(rendered(tab, about)).textContent, /Version 0\.1\.2 · Development build abc1234\+/);
 });
 
@@ -281,4 +281,83 @@ test('the minimum word count shows only while short notes are skipped', async ()
   assert.equal(minimum.visible?.(), true);
   await tab.setControlValue('skipShortNotes', false);
   assert.equal(minimum.visible?.(), false);
+});
+
+test('notify once per changed companion, only for an actionable stable update', () => {
+  const messages = (Notice as unknown as { messages: string[] }).messages;
+  const start = messages.length;
+  let saved: string | undefined;
+  const app = { loadLocalStorage: () => saved, saveLocalStorage: (_key: string, value: string) => { saved = value; } };
+  for (const kind of ['current', 'unknown', 'missing', 'newer', 'different'] as const) {
+    const { plugin } = setup(true, 3, 'auto', true, {}, kind);
+    notifyCliUpdate({ ...plugin, app } as never, 'first');
+    notifyCliUpdate({ ...plugin, app } as never, 'first');
+    notifyCliUpdate({ ...plugin, app } as never, 'second');
+    plugin.manifest.id = 'tag-match-dev';
+    notifyCliUpdate({ ...plugin, app } as never, 'third');
+    assert.equal(messages.length - start, kind === 'different' ? 2 : 0);
+  }
+});
+
+test('copying an update on Windows gives PowerShell and verification steps', async () => {
+  (Platform as { isWin: boolean }).isWin = true;
+  try {
+    const state = setup(true, 3, 'auto', true, {}, 'different');
+    const definition = state.items.find(item => item.name === 'Use Tag Match with agents')!;
+    await renderElement(rendered(state.tab, definition)).all('button')[2]?.click?.();
+    assert.match(state.copied[0]!, /Invoke-WebRequest/);
+    assert.match((Notice as unknown as { messages: string[] }).messages.at(-1)!, /Paste.*PowerShell.*Enter.*Check CLI status/);
+  } finally { (Platform as { isWin: boolean }).isWin = false; }
+});
+
+test('incomplete model edits keep the last valid model in settings and the disclosure', async () => {
+  const { items, plugin, tab } = setup(true, 3, 'auto', true, { provider: 'gemini' });
+  const validate = items.find(item => item.name === 'Gemini model')!.control!.validate!;
+  const intro = () => ((tab.getSettingDefinitions()[0] as Definition).desc as Fragment).textContent;
+  let saves = 0;
+  plugin.saveSettings = async () => { saves++; };
+  for (const invalid of ['', 'gemini-de', 'gemini-decision-', 'gemini decision 2']) {
+    assert.match(validate(invalid)!, /complete Gemini model ID.*gemini-decision-2/);
+    await tab.setControlValue('geminiModel', invalid);
+    assert.equal(plugin.settings.geminiModel, DEFAULTS.geminiModel);
+    assert.match(intro(), /using gemini-decision-2\./);
+  }
+  assert.equal(saves, 0);
+  assert.equal(validate(' gemini-decision-1 '), undefined);
+  await tab.setControlValue('geminiModel', ' gemini-decision-1 ');
+  assert.equal(saves, 1);
+  assert.match(intro(), /using gemini-decision-1\./);
+});
+
+test('malformed saved models stay editable and out of the disclosure', () => {
+  const { tab } = setup(true, 3, 'auto', true, { provider: 'gemini', geminiModel: 'gemini-de' });
+  const intro = (tab.getSettingDefinitions()[0] as Definition).desc as Fragment;
+  assert.equal(tab.getControlValue('geminiModel'), 'gemini-de');
+  assert.doesNotMatch(intro.textContent, /gemini-de/);
+  assert.match(intro.textContent, /Enter a valid model ID/);
+});
+
+test('provider model fields accept aliases and reject malformed IDs', () => {
+  const { items } = setup(true);
+  for (const [label, valid, invalid] of [
+    ['OpenRouter', '~typesafe/jev-latest', 'typesafe/'],
+    ['OpenRouter', 'cloudflare/clef-flash', 'https://example.com/foo'],
+    ['TypeSafe', 'jev-1.13', 'jev-'],
+    ['OpenAI', 'gpt-6-luna', 'gpt 6'],
+  ] as const) {
+    const validate = items.find(item => item.name === label + ' model')!.control!.validate!;
+    assert.equal(validate(valid), undefined);
+    assert.ok(validate(invalid));
+  }
+});
+
+test('the author row has separate Third Wind and coffee actions', async () => {
+  const { items, tab } = setup(true);
+  const opened: string[] = [];
+  Object.assign(activeWindow, { open: (url: string) => opened.push(url) });
+  const row = rendered(tab, items.find(item => item.name === 'Created by Nathan Cheng')!);
+  const buttons = renderElement(row).all('button');
+  assert.deepEqual(buttons.map(button => button.textContent), ['More tools', 'Buy me a coffee']);
+  for (const button of buttons) await button.click?.();
+  assert.deepEqual(opened, ['https://thirdwind.fyi/', 'https://buymeacoffee.com/nthnwei']);
 });

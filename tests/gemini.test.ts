@@ -82,3 +82,12 @@ test('Gemini bulk reports omit every provider credential and secret reference', 
   assert.equal(report.provider, 'Gemini');
   assert.doesNotMatch(JSON.stringify(report), /synthetic-gemini-key|do-not-send|private-reference/);
 });
+
+test('an incomplete model ID blocks analysis before sending any note content', async () => {
+  let requests = 0;
+  await assert.rejects(suggest(note, [], config({ geminiModel: 'gemini-de' }), async () => {
+    requests++;
+    throw new Error('Unexpected request');
+  }), /complete Gemini model ID/);
+  assert.equal(requests, 0);
+});
