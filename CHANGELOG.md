@@ -4,6 +4,23 @@ Notable changes to Tag Match are documented here using the Keep a Changelog form
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-16
+
+### CLI updates
+
+Obsidian updates the plugin separately from the optional CLI. Tag Match now shows a one-time notice when it detects a CLI update on desktop. The check runs locally.
+
+To update the CLI, choose **Settings → Tag Match → Copy CLI update command**. Paste the command into a terminal (PowerShell on Windows) and press Enter. When it finishes, choose **Check CLI status** in Tag Match settings.
+
+### Model settings
+
+- Editing a model ID could save a partial value like `gemini-de`. Tag Match now flags malformed IDs inline and keeps the last valid value in the settings summary.
+- The plugin and CLI check the model ID format before sending note content. Your provider still determines model availability and access.
+
+### Settings footer
+
+The author row now links to [More tools](https://thirdwind.fyi/) and [Buy me a coffee](https://buymeacoffee.com/nthnwei).
+
 ## [0.6.0] - 2026-12-15
 
 ### Changed
@@ -67,7 +84,8 @@ Notable changes to Tag Match are documented here using the Keep a Changelog form
 - Tagging dialogs previously jumped in height as content changed. They now keep a stable height and scroll longer content.
 - Note titles were clipped at the top of the single-note suggestion dialog. They now display fully, including wrapped lines.
 
-[Unreleased]: https://github.com/nweii/tag-match/compare/0.6.0...HEAD
+[Unreleased]: https://github.com/nweii/tag-match/compare/0.6.1...HEAD
+[0.6.1]: https://github.com/nweii/tag-match/compare/0.6.0...0.6.1
 [0.6.0]: https://github.com/nweii/tag-match/compare/0.5.0...0.6.0
 [0.5.0]: https://github.com/nweii/tag-match/compare/0.4.2...0.5.0
 [0.4.2]: https://github.com/nweii/tag-match/compare/0.4.1...0.4.2
