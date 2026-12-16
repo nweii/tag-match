@@ -1,7 +1,7 @@
 // Verifies credential migration and CLI resolution at their public configuration boundaries.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULTS, persistedConfig } from '../src/config.ts';
+import { DEFAULTS, normalizeConfig, persistedConfig } from '../src/config.ts';
 import { migrateLegacyCredentials } from '../src/secret-storage.ts';
 import { resolveCliCredential } from '../scripts/cli/credentials.ts';
 
@@ -28,6 +28,15 @@ test('failed migration preserves its source through an ordinary settings save', 
   const saved = persistedConfig({ ...migrated.config, poolCount: 42 }) as unknown as Record<string, unknown>;
   assert.equal(saved.apiKey, undefined);
   assert.equal(saved.openRouterApiKey, 'router-key');
+});
+
+test('a model left at its default is not saved, so a changed default reaches it', () => {
+  const saved = persistedConfig({ ...DEFAULTS, openAiModel: 'gpt-custom', geminiModel: 'gemini-decision-1' }) as Record<string, unknown>;
+  assert.equal('model' in saved, false);
+  assert.equal('openRouterModel' in saved, false);
+  assert.equal(saved.openAiModel, 'gpt-custom');
+  assert.equal(saved.geminiModel, 'gemini-decision-1');
+  assert.equal(normalizeConfig(persistedConfig(DEFAULTS)).geminiModel, DEFAULTS.geminiModel);
 });
 
 test('CLI environment credentials remain provider-specific', async () => {

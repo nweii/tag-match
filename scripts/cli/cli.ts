@@ -35,7 +35,7 @@ Per-run options (do not change saved settings):
   --min-score NUMBER  Minimum match probability, 0 through 1
   --max-tags NUMBER   Maximum recommendations per note, 1 through 1000
   JSON input may include "overrides" with tagging settings. Flags take precedence.
-  Provider overrides: {"provider":"gemini","geminiModel":"gemini-decision-1"}.
+  Provider overrides: {"provider":"gemini","geminiModel":"gemini-decision-2"}.
   Credentials: TYPESAFE_API_KEY, OPENROUTER_API_KEY, OPENAI_API_KEY, or GEMINI_API_KEY for the selected provider,
   or its saved Obsidian Secret.
   Specific sets override inventory selection and exclusions. Tags do not require a # prefix.
