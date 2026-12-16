@@ -1,5 +1,5 @@
 // Defines the shared settings used by Obsidian and the CLI, including validation.
-import { PROVIDERS } from './provider.ts';
+import { PROVIDERS, type ModelField } from './provider.ts';
 
 export const PROVIDER_NAMES = ['typesafe', 'openrouter', 'openai', 'gemini'] as const;
 
@@ -37,7 +37,7 @@ export const DEFAULTS: Config = {
   provider: 'typesafe', typeSafeSecretId: '', apiKey: '', model: 'jev-latest', openRouterApiKey: '',
   openRouterSecretId: '', openRouterModel: '~typesafe/jev-latest',
   openAiApiKey: '', openAiSecretId: '', openAiModel: 'gpt-6-luna',
-  geminiApiKey: '', geminiSecretId: '', geminiModel: 'gemini-decision-1',
+  geminiApiKey: '', geminiSecretId: '', geminiModel: 'gemini-decision-2',
   poolMode: 'auto', poolPercent: 20,
   poolCount: 100, minimumUses: 2, mostUsedPercent: 70,
   maxTagsToAdd: 5, minProbability: 0.75, maxBodyChars: 16000, skipShortNotes: true, minNoteWords: 20,
@@ -80,11 +80,15 @@ export function normalizeConfig(value: unknown): Config {
 }
 
 type KeyField = 'apiKey' | 'openRouterApiKey' | 'openAiApiKey' | 'geminiApiKey';
-export type PersistedConfig = Omit<Config, KeyField> & Partial<Pick<Config, KeyField>>;
+export type PersistedConfig = Omit<Config, KeyField | ModelField> & Partial<Pick<Config, KeyField | ModelField>>;
 
 export function persistedConfig(config: Config): PersistedConfig {
   const normalized = normalizeConfig(config);
-  const { apiKey, openRouterApiKey, openAiApiKey: _openAiApiKey, geminiApiKey: _geminiApiKey, ...saved } = normalized;
+  const { apiKey, openRouterApiKey, openAiApiKey: _openAiApiKey, geminiApiKey: _geminiApiKey, ...saved }: PersistedConfig = normalized;
+  // A model left at its default is not saved, so a later default reaches it.
+  for (const { modelField } of Object.values(PROVIDERS)) {
+    if (saved[modelField] === DEFAULTS[modelField]) delete saved[modelField];
+  }
   return {
     ...saved,
     ...(!normalized.typeSafeSecretId && apiKey ? { apiKey } : {}),

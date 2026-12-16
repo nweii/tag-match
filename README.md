@@ -60,7 +60,7 @@ To change models, enter a compatible model ID in the provider's **model** field.
 | TypeSafe | `jev-latest` | [TypeSafe models and aliases](https://docs.typesafe.ai/models) |
 | OpenRouter | `~typesafe/jev-latest` | [OpenRouter Jev latest alias](https://openrouter.ai/~typesafe/jev-latest) |
 | OpenAI | `gpt-6-luna` | [OpenAI Decisions API models](https://developers.openai.com/api/docs/guides/decisions#how-decisions-work) |
-| Gemini | `gemini-decision-1` | [Gemini Decision model](https://aistudio.google.com/docs/models/gemini-decision-1) |
+| Gemini | `gemini-decision-2` | [Gemini Decision models](https://aistudio.google.com/docs/models/gemini-decision-2) |
 
 OpenRouter routes requests to a hosting provider. Model availability also depends on your OpenRouter account's provider and privacy settings. General chat models are not supported by Tag Match's decision requests.
 

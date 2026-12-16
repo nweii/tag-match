@@ -21,7 +21,7 @@ const success: Transport = async (request, headers, _signal, endpoint) => {
   assert.equal(endpoint, GEMINI_ENDPOINT);
   assert.deepEqual(headers, { 'x-goog-api-key': 'synthetic-gemini-key' });
   assert.ok('input' in request && !Array.isArray(request.questions));
-  assert.equal(request.model, 'gemini-decision-1');
+  assert.equal(request.model, 'gemini-decision-2');
   return { status: 200, json: { answers: Object.fromEntries(Object.keys(request.questions).map(key => [key, { type: 'noul', noul: 0.9, confidence: 0.9 }])),
     usage: { total_input_tokens: 120, total_output_tokens: 0, total_tokens: 120 } } };
 };
@@ -41,7 +41,7 @@ test('Gemini sends the note as text input and each tag as a text noul with descr
   });
   assert.deepEqual(result.recommended.map(item => item.tag), ['design', 'testing']);
   assert.deepEqual(result.usage, { inputTokens: 120, outputTokens: 0, complete: true });
-  assert.equal(resolveProvider(settings).attribution, 'Using gemini-decision-1 · Gemini');
+  assert.equal(resolveProvider(settings).attribution, 'Using gemini-decision-2 · Gemini');
 });
 
 test('Gemini names itself when answers are malformed and reports safety blocks plainly', async () => {
@@ -62,7 +62,7 @@ test('Gemini names itself when answers are malformed and reports safety blocks p
 test('Gemini credentials hydrate independently, never persist, and support CLI environment and overrides', async () => {
   const settings = normalizeConfig({ ...config(), geminiSecretId: 'dev-gemini', geminiModel: '  ' });
   assert.equal(settings.provider, 'gemini');
-  assert.equal(settings.geminiModel, 'gemini-decision-1');
+  assert.equal(settings.geminiModel, 'gemini-decision-2');
   assert.equal(hydrateCredentials(settings, { getSecret: id => id === 'dev-gemini' ? 'selected-key' : null }).geminiApiKey, 'selected-key');
   assert.equal('geminiApiKey' in persistedConfig(settings), false);
   const resolved = await resolveCliCredential(config({ geminiApiKey: '' }), '/tmp/data.json', { GEMINI_API_KEY: 'env-key' });

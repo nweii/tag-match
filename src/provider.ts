@@ -5,7 +5,7 @@ export type ProviderName = Config['provider'];
 export type Protocol = 'systemone' | 'openai' | 'gemini';
 type KeyField = 'apiKey' | 'openRouterApiKey' | 'openAiApiKey' | 'geminiApiKey';
 type SecretField = 'typeSafeSecretId' | 'openRouterSecretId' | 'openAiSecretId' | 'geminiSecretId';
-type ModelField = 'model' | 'openRouterModel' | 'openAiModel' | 'geminiModel';
+export type ModelField = 'model' | 'openRouterModel' | 'openAiModel' | 'geminiModel';
 
 export interface ProviderSpec {
   label: string;
@@ -33,7 +33,7 @@ export const PROVIDERS: Record<ProviderName, ProviderSpec> = {
   openai: { label: 'OpenAI', site: 'https://platform.openai.com', modelsUrl: 'https://developers.openai.com/api/docs/guides/decisions#how-decisions-work',
     endpoint: 'https://api.openai.com/v1/decisions', protocol: 'openai', headers: bearer,
     keyField: 'openAiApiKey', secretField: 'openAiSecretId', modelField: 'openAiModel', secretId: 'tag-match-openai', env: 'OPENAI_API_KEY' },
-  gemini: { label: 'Gemini', site: 'https://aistudio.google.com', modelsUrl: 'https://aistudio.google.com/docs/models/gemini-decision-1',
+  gemini: { label: 'Gemini', site: 'https://aistudio.google.com', modelsUrl: 'https://aistudio.google.com/docs/models/gemini-decision-2',
     endpoint: 'https://generativelanguage.googleapis.com/v1beta/decisions', protocol: 'gemini', headers: apiKey => ({ 'x-goog-api-key': apiKey }),
     keyField: 'geminiApiKey', secretField: 'geminiSecretId', modelField: 'geminiModel', secretId: 'tag-match-gemini', env: 'GEMINI_API_KEY' },
 };

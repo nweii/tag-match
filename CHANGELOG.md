@@ -4,6 +4,11 @@ Notable changes to Tag Match are documented here using the Keep a Changelog form
 
 ## [Unreleased]
 
+### Changed
+
+- The Gemini provider defaults to [Gemini Decision 2](https://aistudio.google.com/docs/models/gemini-decision-2), which Google describes as more accurate and faster than Decision 1 at the same price. Google publishes no "latest" alias for its decision models, so the default names the version.
+- Tag Match no longer saves a provider's model when it matches the default, so a future default change reaches you without editing settings. If you already use Gemini, your settings still name `gemini-decision-1`: change the **Gemini model** to `gemini-decision-2` to switch. Decision 2 spreads its probabilities further toward 0 and 1, so check that your **Minimum match score** still preselects the tags you expect.
+
 ## [0.5.0] - 2026-11-13
 
 ### Added
