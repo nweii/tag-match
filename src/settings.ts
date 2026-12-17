@@ -122,13 +122,6 @@ export class TagMatchSettingsTab extends PluginSettingTab {
     disclosure.appendText(modelIdError(provider.name, provider.model)
       ? '. Enter a valid model ID below before running an analysis.'
       : ` using ${provider.model}.`);
-    const connection = createFragment();
-    connection.appendText('Connect through ');
-    Object.values(PROVIDERS).forEach((spec, index, all) => {
-      if (index) connection.appendText(index === all.length - 1 ? ', or ' : ', ');
-      connection.createEl('a', { text: spec.label, attr: { href: spec.site } });
-    });
-    connection.appendText('. Each uses its own API key.');
     const modelDescription = (label: string, href: string) => {
       const fragment = createFragment();
       fragment.appendText('Leave blank for the default or enter a ');
@@ -143,8 +136,9 @@ export class TagMatchSettingsTab extends PluginSettingTab {
     const development = this.plugin.manifest.id === 'tag-match-dev';
     return [
       { name: development ? 'Tag Match Dev' : 'Tag Match', desc: intro },
-      { type: 'group', heading: 'Connection and agents', items: [
-        { name: 'Connection provider', desc: connection,
+      { type: 'group', heading: 'Setup', items: [
+        { name: 'Tag matching provider', desc: 'Choose the service Tag Match uses to score tags.',
+          aliases: ['Connection provider', 'Connection and agents', 'AI provider'],
           control: { type: 'dropdown', key: 'provider', options: Object.fromEntries(PROVIDER_NAMES.map(name => [name, PROVIDERS[name].label])) } },
         ...PROVIDER_NAMES.flatMap(name => {
           const spec = PROVIDERS[name];

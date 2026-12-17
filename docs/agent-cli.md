@@ -6,10 +6,10 @@ Use the Tag Match command-line interface (CLI) to suggest tags for Markdown note
 
 Install Node.js 22 or later and configure Tag Match in Obsidian on your computer.
 
-1. In **Settings** > **Tag Match**, open **Command-line interface** under **Connection and agents**.
+1. In **Settings** > **Tag Match**, open **Command-line access** under **Setup**.
 2. Select **Copy install command**.
 3. Paste the command into Terminal on macOS, PowerShell on Windows, or a terminal on Linux. Press Enter.
-4. Return to **Command-line interface**. The installed version appears automatically. If the installer was still running when you returned, select the refresh icon to check again.
+4. Return to **Command-line access**. The installed version appears automatically. If the installer was still running when you returned, select the refresh icon to check again.
 5. To use an AI agent, select **Copy agent prompt** and paste it into your agent’s chat.
 
 Obsidian updates the plugin separately. When you see **Update available**, select **Copy update command**, run it in your terminal, then select the refresh icon.

@@ -117,9 +117,27 @@ function rendered(tab: TagMatchSettingsTab, definition: Definition): Setting {
   return (tab as unknown as { renderSettingDefinition(value: Definition): Setting }).renderSettingDefinition(definition);
 }
 
+test('Setup keeps the selected provider, its credentials and model together above command-line access', async () => {
+  const { tab } = setup(true);
+  for (const provider of ['typesafe', 'openrouter', 'openai', 'gemini'] as const) {
+    await tab.setControlValue('provider', provider);
+    const groups = (tab.getSettingDefinitions() as Definition[]).filter(item => item.type === 'group');
+    assert.equal(groups[0]?.heading, 'Setup');
+    assert.equal(groups[1]?.heading, 'Tags to consider');
+    const rows = groups[0].items!.filter(item => item.visible?.() !== false);
+    const label = PROVIDERS[provider].label;
+    assert.deepEqual(rows.map(item => item.name), [
+      'Tag matching provider', `${label} API key`, `${label} model`, 'Command-line access',
+    ]);
+    assert.equal(rows[0]?.control?.options?.[provider], label);
+    assert.equal(rows[0]?.desc, 'Choose the service Tag Match uses to score tags.');
+    assert.equal(rows[3]?.desc, 'Let scripts and AI agents run Tag Match with these settings.');
+  }
+});
+
 function cliPage(tab: TagMatchSettingsTab) {
-  const group = (tab.getSettingDefinitions() as Definition[]).find(item => item.heading === 'Connection and agents');
-  const page = group?.items?.find(item => item.name === 'Command-line interface');
+  const group = (tab.getSettingDefinitions() as Definition[]).find(item => item.heading === 'Setup');
+  const page = group?.items?.find(item => item.name === 'Command-line access');
   assert.equal(page?.type, 'page');
   const rows = page.items!.flatMap(item => item.type === 'group' ? item.items! : [item]);
   const row = (name: string) => renderElement(rendered(tab, rows.find(item => item.name === name)!));
@@ -154,8 +172,8 @@ test('update is visible before opening the page and the copy action leaves the l
   const { tab, copied } = setup(true, 3, 'auto', true, {}, 'different');
   const { page, rows, row } = cliPage(tab);
   const update = 'Update available (0.1.2)';
-  assert.equal(page.displayValue, '0.0.9');
-  assert.equal((page.desc as Fragment).textContent, update);
+  assert.equal(page.displayValue, 'Update available');
+  assert.match(row('Tag Match CLI').textContent, /0\.0\.9/);
   assert.deepEqual(rows.map(item => item.name), ['Tag Match CLI', update, 'Agent instructions']);
   const panel = row(update);
   const preview = panel.all('details')[0]!;
@@ -290,7 +308,7 @@ test('first install explains the CLI and shows requirements before the command, 
   const detectInstalled = plugin.refreshAgentCliStatus;
   plugin.refreshAgentCliStatus = async () => {};
   const { page, rows, row } = cliPage(tab);
-  assert.equal(page.displayValue, 'Not installed');
+  assert.equal(page.displayValue, 'Optional');
   assert.deepEqual(rows.map(item => item.name), ['Tag Match CLI', 'Setup requirements', 'Install Tag Match CLI']);
   const cli = row('Tag Match CLI');
   assert.match(cli.textContent, /terminal.*scripts.*agent.*approve.*provider, model/);
@@ -349,6 +367,8 @@ test('mobile settings expose no local path, copy action, or preview', () => {
   const { rows, page } = cliPage(tab);
   assert.equal(rows.length, 1);
   assert.equal(rows[0]?.render, undefined);
+  assert.equal(page.desc, 'Available on desktop.');
+  assert.equal(page.displayValue, undefined);
   assert.doesNotMatch(JSON.stringify(page), /\/Vault|AGENT-CLI/);
 });
 
@@ -403,6 +423,7 @@ test('notify once per changed companion, only for an actionable stable update', 
     plugin.manifest.id = 'tag-match-dev';
     notifyCliUpdate({ ...plugin, app } as never, 'third');
     assert.equal(messages.length - start, kind === 'different' ? 2 : 0);
+    if (kind === 'different') assert.match(messages[start]!, /Command-line access/);
   }
 });
 

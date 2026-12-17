@@ -23,7 +23,7 @@ You need Obsidian 1.13.0 or later and an account with [TypeSafe](https://typesaf
 To review tags for your first note:
 
 1. [Install Tag Match from Community plugins](https://community.obsidian.md/plugins/tag-match). Enable it under **Settings → Community plugins**.
-2. Open **Settings → Tag Match → Connection and agents**. Choose a **Connection provider** and keep its default model.
+2. In **Settings → Tag Match**, choose your **Tag matching provider** under **Setup**. Keep the default model.
 3. In the provider's API key field, create or select an Obsidian Secret containing your key. Enter the key on each device you use. Obsidian does not sync secret values.
 4. Open a Markdown note. Run **Tag Match: Suggest tags for current note…** to open the review dialog.
 5. Choose **Analyze note**. Select the suggested tags you want, then choose **Add tags** to apply them.
@@ -49,13 +49,13 @@ Use **Run in background** to keep working. Reopen progress through the notice, d
 
 **Undo additions** restores notes that haven't changed since tagging. Undo remains available until you close completed results, reload the plugin, or quit Obsidian.
 
-## Connection settings
+## Tag matching provider
 
-Tag Match uses decision models to score each tag without generating prose. Under **Settings → Tag Match → Connection and agents**, each provider has its own API key and model fields. Switching providers preserves the other providers' settings.
+Tag Match uses decision models to score each tag without generating prose. Under **Setup**, each provider has its own API key and model fields. Switching providers preserves the other providers' settings.
 
 To change models, enter a compatible model ID in the provider's **model** field. The link beside the field lists supported models. Clear the field to use the default shown in the placeholder.
 
-| Connection provider | Default model | Compatible model IDs |
+| Tag matching provider | Default model | Compatible model IDs |
 | --- | --- | --- |
 | TypeSafe | `jev-latest` | [TypeSafe models and aliases](https://docs.typesafe.ai/models) |
 | OpenRouter | `~typesafe/jev-latest` | [OpenRouter Jev latest alias](https://openrouter.ai/~typesafe/jev-latest) |
@@ -132,13 +132,13 @@ Existing standalone links also expand after an update. To send the literal text 
 
 Agents can review or apply tags to one note or a batch through the optional Node CLI. It uses the plugin's saved provider, model, tagging preferences, and Obsidian Secret reference. The CLI reads the Secret while that vault is open in Obsidian. An environment variable can supply the key when Obsidian is closed.
 
-On desktop, open **Settings → Tag Match → Command-line interface**.
+On desktop, open **Settings → Tag Match** and select **Command-line access** under **Setup**.
 
 1. Choose **Copy install command**. Run the copied command in a terminal to install the CLI and agent guide beside the plugin without copying credentials.
-2. Return to **Command-line interface**. Tag Match checks for the CLI automatically. If you return before installation finishes, click the refresh icon to check again.
+2. Return to **Command-line access**. Tag Match checks for the CLI automatically. If you return before installation finishes, click the refresh icon to check again.
 3. To use Tag Match with an agent, choose **Copy agent prompt** and paste it into your agent’s chat.
 
-Obsidian updates the plugin separately from the CLI. When Tag Match loads, it checks the installed CLI locally. If the companion code has changed, a notice points you to the **Copy update command** button under **Command-line interface**. Paste the command into a terminal (PowerShell on Windows) and press Enter. When it finishes, click the refresh icon in Tag Match settings to check the CLI status.
+Obsidian updates the plugin separately from the CLI. When Tag Match loads, it checks the installed CLI locally. If the companion code has changed, a notice points you to the **Copy update command** button under **Command-line access**. Paste the command into a terminal (PowerShell on Windows) and press Enter. When it finishes, click the refresh icon in Tag Match settings to check the CLI status.
 
 The [agent guide](./docs/agent-cli.md) covers commands, bulk tagging and undo, credentials, and use without Obsidian.
 

@@ -20,11 +20,13 @@ Tag Match flags missing notes, ambiguous names and missing headings in settings.
 
 **Browse vault tags** shows which tags are most used, which may be sampled for a given note and which your rules exclude. Use counts line up on the right.
 
-### CLI updates
+### Setup and CLI updates
 
-If you use the optional CLI, update it separately to use linked instructions in scripts and with agents. On desktop, Tag Match checks the installed CLI locally and shows a one-time notice when an update is available.
+In **Settings → Tag Match**, **Setup** groups your tag matching provider, API key and model. On desktop, **Command-line access** shows **Optional** until you install the command-line interface (CLI), then the installed version or **Update available**.
 
-Open **Settings → Tag Match → Command-line interface** and choose **Copy update command**. Paste it into a terminal (PowerShell on Windows) and press Enter. When it finishes, click the refresh icon to check the installed version.
+If you use the CLI with scripts or agents, update it separately to use linked instructions. Tag Match checks the installed CLI locally and shows a one-time notice when an update is available.
+
+Under **Setup**, open **Command-line access** and choose **Copy update command**. Paste it into a terminal (PowerShell on Windows) and press Enter. When it finishes, click the refresh icon to check the installed version.
 
 The same page includes first-time setup instructions and a prompt you can give an agent. CLI bulk reports now omit guidance and definitions to keep linked note content out of the report.
 

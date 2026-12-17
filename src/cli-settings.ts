@@ -4,6 +4,8 @@ import { type App, ButtonComponent, FileSystemAdapter, Notice, Platform, setIcon
 import { type AgentCliStatus, buildAgentInstruction, compareVersions, resolveAgentSetup } from './agent-instruction.ts';
 import type TagMatchPlugin from './main.ts';
 
+const CLI_PAGE_NAME = 'Command-line access';
+
 function hasCliUpdate(status: AgentCliStatus, version: string): boolean {
   return status.kind === 'different' && !!status.version && (compareVersions(status.version, version) ?? 1) <= 0;
 }
@@ -14,7 +16,7 @@ export function notifyCliUpdate(plugin: TagMatchPlugin, identity: string): void 
   const key = 'tag-match-cli-update-notified';
   try {
     if (app.loadLocalStorage(key) === identity) return;
-    new Notice('Tag Match CLI update available. Open the command-line interface in Tag Match settings to get the latest features and fixes.', 12000);
+    new Notice(`Tag Match CLI update available. Open “${CLI_PAGE_NAME}” in Tag Match settings.`, 12000);
     app.saveLocalStorage(key, identity);
   } catch { /* Settings still show the update if device storage is unavailable. */ }
 }
@@ -118,9 +120,8 @@ export function cliSettingsPage(app: App, plugin: TagMatchPlugin, changed: () =>
   const { manifest, agentCliStatus: status } = plugin;
   const base = Platform.isDesktop && app.vault.adapter instanceof FileSystemAdapter ? app.vault.adapter.getBasePath() : null;
   const setup = resolveAgentSetup(Platform.isDesktop, base, app.vault.configDir, manifest.id, manifest.version, Platform.isWin);
-  const name = 'Command-line interface';
   const intro = 'Use Tag Match from a terminal, in scripts, or with AI agents.';
-  if (!setup) return { type: 'page', name, desc: 'Available on desktop.', items: [
+  if (!setup) return { type: 'page', name: CLI_PAGE_NAME, desc: 'Available on desktop.', items: [
     { name: 'Tag Match CLI', desc: 'The CLI requires Node.js 22 or later and a terminal on a desktop computer.' },
   ] };
 
@@ -133,7 +134,7 @@ export function cliSettingsPage(app: App, plugin: TagMatchPlugin, changed: () =>
   const uncertain = status.kind === 'unknown' || (status.kind === 'different' && !update);
   const updateTitle = `Update available (${manifest.version})`;
   const rows: SettingGroupItem[] = [{
-    name: 'Tag Match CLI', aliases: ['Install', 'Setup requirements', 'CLI location'],
+    name: 'Tag Match CLI', aliases: ['Command-line interface', 'Install', 'Setup requirements', 'CLI location'],
     desc: installed ? intro : 'Run Tag Match from a terminal, automate tagging with scripts, or ask an AI agent to help you tag notes.',
     render: setting => {
       setting.settingEl.addClass('tag-match-cli-row');
@@ -207,10 +208,7 @@ export function cliSettingsPage(app: App, plugin: TagMatchPlugin, changed: () =>
         }));
       } });
   }
-  const entryDescription = createFragment();
-  if (update) entryDescription.createSpan({ cls: 'tag-match-cli-update', text: updateTitle });
-  else entryDescription.appendText(intro);
-  return { type: 'page', name, desc: entryDescription,
-    displayValue: installed ? status.version ?? '' : 'Not installed',
+  return { type: 'page', name: CLI_PAGE_NAME, desc: 'Let scripts and AI agents run Tag Match with these settings.',
+    displayValue: update ? 'Update available' : installed ? status.version ?? '' : 'Optional',
     items: [{ type: 'group', cls: 'tag-match-cli-group', items: rows }] };
 }
