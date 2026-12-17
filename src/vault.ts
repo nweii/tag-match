@@ -3,9 +3,21 @@ import { type App, type TFile, getAllTags } from 'obsidian';
 import { type Config } from './config.ts';
 import { type Note, type TagCount, tagKey, isExcluded, exclusionRules, parseOnlyTags } from './core.ts';
 import { addTags, noteMetadata } from './document.ts';
+import type { InstructionVault } from './instructions.ts';
 import { diagnostics } from './diagnostics.ts';
 
 export interface NoteWrite { original: string; written: string }
+
+export function instructionVault(app: App): InstructionVault {
+  return {
+    paths: () => app.vault.getMarkdownFiles().map(file => file.path),
+    read: async path => {
+      const file = app.vault.getFileByPath(path);
+      if (!file || file.extension.toLowerCase() !== 'md') throw new Error('Linked note unavailable.');
+      return app.vault.cachedRead(file);
+    },
+  };
+}
 
 export function inventory(app: App): TagCount[] {
   const cache = app.metadataCache as typeof app.metadataCache & { getTags?: () => Record<string, number> };

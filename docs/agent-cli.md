@@ -1,76 +1,194 @@
-# Tag Match agent CLI
+# Tag Match CLI
 
-This guide is installed beside `tag-match.mjs` and `data.json`. Resolve those sibling paths from this file instead of guessing a plugin or vault location. Tag Match uses the saved provider, model, tagging settings, and matching Obsidian Secret reference. TypeSafe, OpenRouter, OpenAI, and Gemini credentials stay separate.
+Use the Tag Match command-line interface (CLI) to suggest tags for Markdown notes from a terminal, a script, or an AI agent. You can review suggestions before saving them or tag a folder in one batch. The CLI uses your plugin settings.
 
-The CLI requires Node.js 22 or later. Run the sibling CLI with `--help` first. Its help is the source of truth for command syntax, JSON input and output, network access, and file-writing behavior. Pass the sibling `data.json` as the configuration path. Network commands read the selected Obsidian Secret through the official `obsidian` command, which requires the desktop app to be running with that vault open. For standalone use, set `TYPESAFE_API_KEY`, `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, or `GEMINI_API_KEY` for the selected provider. Offline `help`, `preview`, and `apply` commands do not request a credential.
+## Install or update the CLI
 
-A synced `data.json` can contain a Secret name without its key on this device. For network commands, the user can add the key in Obsidian Secrets here or supply the selected provider's environment variable.
+Install Node.js 22 or later and configure Tag Match in Obsidian on your computer.
 
-Use `review` by default for tagging. Confirm that it returned `review-ready`, inspect the proposed tags, then use `apply` with only the tags the user approved. The task is complete when apply reports `applied` or `no-op` and its path and added tags match the request. Review does not write, and apply makes no network request.
+1. In **Settings** > **Tag Match**, open **Command-line access** under **Setup**.
+2. Select **Copy install command**.
+3. Paste the command into Terminal on macOS, PowerShell on Windows, or a terminal on Linux. Press Enter.
+4. Return to **Command-line access**. The installed version appears automatically. If the installer was still running when you returned, select the refresh icon to check again.
+5. To use an AI agent, select **Copy agent prompt** and paste it into your agent’s chat.
 
-`poolMode: "specific"` uses `onlyTags`, a comma- or newline-separated explicit tag set. Every listed tag is considered, including tags absent from the inventory; pool size, sampling, minimum-use settings, and `excludedTags` do not apply. An empty set scores no tags and never falls back to the vault inventory. Other modes use inventory selection and `excludedTags`. Tags already on the note are skipped in every mode. Minimum match score and maximum additions apply in every mode. These fields are shared with the plugin defaults.
+Obsidian updates the plugin separately. When you see **Update available**, select **Copy update command**, run it in your terminal, then select the refresh icon.
 
-For one invocation, use `--only-tags 'research, writing'`, `--exclude-tags 'admin, work/*'`, `--min-score 0.8`, or `--max-tags 3`. JSON input may include an `overrides` object with tagging settings (selection mode, size, mix, minimum uses, matching thresholds, minimum words without review, context limit, guidance, definitions, and provider/model). Flags take precedence over JSON overrides, which take precedence over the saved configuration. Overrides never rewrite `data.json`. They apply to `preview`, `suggest`, `review`, `apply`, `quick-apply`, and `bulk`. For `apply`, provide the same specific set used for review; application checks it against the current invocation's allowed tags. Credentials belong in the environment or saved configuration, never in overrides. Tag names accept optional `#` prefixes. The vocabulary `tags` array may be omitted when using a specific set.
+## Try an offline preview
 
-For default (`auto`), percentage, and number modes, `mostUsedPercent` sets the share selected by use count from 0 to 100. The remaining places sample other tags, including rarely used tags. The default is 70. `preview` returns each included tag's internal reason and an inspection list that distinguishes included, excluded, already-present, and outside-selection tags. The same note, inventory, and settings produce the same selection.
+The installer saves the script and this guide beside your settings. It leaves your settings and credentials intact. Use `node` to run the script directly.
 
-Use `quick-apply` only when the user explicitly authorizes writing recommendations without review. It refuses notes whose description and body have fewer than `minNoteWords` words (20 by default) while `skipShortNotes` is on (the default), before any request; use `review` for those notes. Confirm its final status, path, and added tags. Failed, partial, cancelled, or stale analysis must not count as completion.
+In Bash or Zsh, replace `VAULT_PATH` with your vault’s absolute path. If you use a custom configuration folder, replace `.obsidian` too. This example checks which tags Tag Match would consider without contacting a provider or editing any notes.
 
-## Provider overrides
+```sh
+node "VAULT_PATH/.obsidian/plugins/tag-match/tag-match.mjs" preview \
+  --config "VAULT_PATH/.obsidian/plugins/tag-match/data.json" <<'EOF'
+{
+  "note": {"title": "CLI design", "body": "Notes on Obsidian CLI workflows.", "existingTags": ["notes"]},
+  "tags": [{"tag": "design", "count": 18}, {"tag": "obsidian", "count": 12}, {"tag": "research", "count": 7}]
+}
+EOF
+```
 
-Provider and model overrides use these fields. The matching credential must be available in Obsidian Secrets or the environment.
+Look for `pool.tags` in the JSON output. The `pool.inspected` list explains which tags qualified and which were skipped. Your saved settings can affect the results.
 
-| Provider | Model setting | Environment variable |
+## Connect to a provider
+
+Network commands can use paid credits. To use the key you saved in Obsidian Secrets, enable Obsidian’s CLI and keep this vault open. Add the key on each device. Only its name syncs.
+
+To run with Obsidian closed, set your [provider’s environment variable](#override-settings-and-providers). This takes precedence over the saved key. Offline commands need no key.
+
+## Commands at a glance
+
+| Command | Behavior | Stdin JSON |
 | --- | --- | --- |
-| `typesafe` | `model` | `TYPESAFE_API_KEY` |
-| `openrouter` | `openRouterModel` | `OPENROUTER_API_KEY` |
-| `openai` | `openAiModel` | `OPENAI_API_KEY` |
-| `gemini` | `geminiModel` | `GEMINI_API_KEY` |
+| `preview` | Offline, no writes | `note`, `tags` |
+| `suggest` | Network, no writes | `note`, `tags` |
+| `review` | Network, no writes | `tags`, optional `existingTags` |
+| `apply` | Offline, writes note | `plan`, `selectedTags` |
+| `quick-apply` | Network, writes note | `tags`, optional `existingTags` |
+| `bulk --dry-run` | Offline, no writes | `notes`/`folders`, `tags` |
+| `bulk --suggest` | Network, no writes | `notes`/`folders`, `tags` |
+| `bulk --apply` | Network, writes notes | `notes`/`folders`, `tags` |
+| `bulk-undo` | Offline, writes with `--apply` | None |
 
-For example, a JSON input can include `"overrides": { "provider": "openai", "openAiModel": "gpt-6-luna" }`. In Obsidian, configure the same choices under **Settings → Tag Match → Connection and agents**. Each model field links to its provider’s compatible model IDs.
+Network commands require credentials. Omit `tags` when using `--only-tags` (`poolMode: "specific"`).
 
-Requests within each note run sequentially. Recognized question-count limit errors trigger smaller batches with bounded retries; other validation errors stop that note’s analysis. No partial suggestions are returned.
+## Review and apply tags to one note
 
-## Bulk tagging
+Start with `review` so you can check the suggestions before anything changes. In the following shell examples, replace `CLI_PATH` and `CONFIG_PATH` with the absolute paths to `tag-match.mjs` and `data.json` from the preview. Replace the sample note path with yours.
 
-`bulk` reads a JSON selection from stdin. Select individual notes, folders, or both. Folders include their Markdown descendants; canonical paths are deduplicated. `excludeNotes` removes individual notes from folder selections. Each note can provide its own inline `existingTags`; the CLI reads frontmatter tags itself. Supply the vault tag inventory once for the batch, or use `--only-tags` without an inventory.
+1. Save your candidate tags and their counts in `review-input.json`. Include any inline tags in `existingTags`. Tag Match reads frontmatter tags automatically.
+
+   ```json
+   {"tags": [{"tag": "design", "count": 18}], "existingTags": ["notes"]}
+   ```
+
+2. Generate a review plan.
+
+   ```sh
+   node "CLI_PATH" review --note "VAULT_PATH/Projects/CLI design.md" --config "CONFIG_PATH" < review-input.json > review-plan.json
+   ```
+
+3. Confirm `"status": "review-ready"` and inspect `proposedTags`.
+4. Put the full `review-plan.json` object under `plan` and approved tags under `selectedTags` in `apply-input.json`, then run `apply`.
+
+   ```sh
+   node "CLI_PATH" apply --config "CONFIG_PATH" < apply-input.json
+   ```
+
+5. Confirm `"status": "applied"` or `"no-op"` with matching `path` and `addedTags`.
+
+Use `quick-apply` only when authorized to write without review. With `skipShortNotes` on (default), it refuses notes under `minNoteWords` words in the description and body combined (20 by default). Use `review` for shorter notes. Failed, partial, cancelled, or stale runs never count as completion.
+
+## Tag multiple notes in bulk
+
+Save your selection in `batch.json`. List individual notes, folders, or both. Tag Match includes Markdown files in subfolders, removes duplicates, and skips files in `excludeNotes`.
 
 ```json
 {
-  "notes": [
-    "/absolute/vault/one.md",
-    { "path": "/absolute/vault/two.md", "existingTags": ["inline-tag"] }
-  ],
-  "folders": ["/absolute/vault/Projects"],
-  "excludeNotes": ["/absolute/vault/Projects/skip.md"],
-  "tags": [{ "tag": "design", "count": 12 }],
-  "overrides": { "minProbability": 0.8, "maxTagsToAdd": 3 }
+  "notes": ["/Users/example/My Vault/one.md", {"path": "/Users/example/My Vault/two.md", "existingTags": ["inline-tag"]}],
+  "folders": ["/Users/example/My Vault/Projects"],
+  "excludeNotes": ["/Users/example/My Vault/Projects/skip.md"],
+  "tags": [{"tag": "design", "count": 12}],
+  "overrides": {"minProbability": 0.8, "maxTagsToAdd": 3}
 }
 ```
 
-The default is an offline dry run: it reads selected notes and reports candidate tags, request estimates, and preparation errors, without resolving credentials, contacting a provider, or writing notes. `--sort modified` defaults to newest first; `created` and `alphabetical` are also supported. `--reverse` reverses the ordering. `--search TEXT` filters the selected batch by title or folder, together with `excludeNotes`; it does not expand the selection.
+Start with a dry run to check the selected notes and estimated requests.
 
 ```sh
-cat batch.json | tag-match bulk --config /absolute/vault/.obsidian/plugins/tag-match/data.json --dry-run
-cat batch.json | tag-match bulk --config /absolute/vault/.obsidian/plugins/tag-match/data.json --only-tags 'research, writing' --suggest
-cat batch.json | tag-match bulk --config /absolute/vault/.obsidian/plugins/tag-match/data.json --apply --recovery /absolute/path/batch-undo.jsonl
+node "CLI_PATH" bulk --config "CONFIG_PATH" --dry-run < batch.json
 ```
 
-`--suggest` uses API credits and returns a review plan for each successfully analyzed note without writing it. Inspect each plan and use `apply` with the approved tags. `--apply` writes recommendations directly and requires explicit user authorization for that batch. With `skipShortNotes` on, it skips notes under `minNoteWords` words without a request; review those notes individually. Use a fresh `--recovery` path; existing files are never overwritten. The recovery file contains original note text, has owner-only permissions, and is flushed before each corresponding note write. It supports undo after the process exits. The same recovery capacity limit applies as in Obsidian (about 64 MiB of original and written text).
-
-Up to three notes run in parallel, with one settings and vocabulary snapshot for the batch. Use `--concurrency 1`, `2`, or `3` to set the limit. Notes have separate context and results. Stale notes are skipped, note-specific errors are isolated, and provider-wide failures stop pending and in-flight work. Ctrl-C or SIGTERM cancels unfinished work; completed additions remain recorded for undo. An in-flight provider request can still consume credits. Run the CLI as a shell job if it needs to continue while you do other work; progress and results can be redirected to files.
-
-Stdout is one JSON report with outcomes, counts, effective settings, and the recovery path when applying. Reports exclude note bodies and credentials. Progress uses JSON lines on stderr; `--quiet` suppresses it. `--filter failed` (or another status listed in `--help`) narrows the returned results, while totals and summary still cover the entire batch. Exit code `0` means complete, `1` means an error or partial batch including skipped notes, and `130` means cancelled. Always inspect the report, including after a nonzero exit; do not rerun already applied notes as if the whole batch failed.
-
-## Bulk undo
-
-Undo needs no credentials, configuration, stdin, or network access. It defaults to an offline preview. Use `--apply` only when the user authorizes undo. Notes whose content changed after tagging are skipped to preserve those edits. Repeating undo is safe; notes already restored are unchanged. Retain the recovery file until undo is no longer needed.
+To get review plans without editing notes, use `--suggest`. Apply approved tags from each plan with `apply`.
 
 ```sh
-tag-match bulk-undo --recovery /absolute/path/batch-undo.jsonl
-tag-match bulk-undo --recovery /absolute/path/batch-undo.jsonl --apply
+node "CLI_PATH" bulk --config "CONFIG_PATH" --suggest < batch.json
 ```
 
-From the target vault directory, `obsidian tags counts format=json` returns vocabulary as an array like `[{"tag":"#example","count":"2"}]`. Tag Match accepts those numeric count strings. To get a note's current tags, run `obsidian tags path='folder/note.md' format=json` from the absolute vault directory, using the note's vault-relative path. It returns records like `[{"tag":"#example"}]`; pass `rows.map(item => item.tag)` as `existingTags`. Tag Match's `--note` argument remains the absolute Markdown path. The Obsidian commands require the app to be running and use the current working directory to choose the vault. The Tag Match CLI itself can run without Obsidian when the caller supplies the inventory and existing tags. It reads frontmatter tags itself and deliberately does not guess inline tags from Markdown text.
+**Only run the following command with explicit permission to tag the entire batch without review.** Choose a new, private file path for `RECOVERY_PATH`. With `skipShortNotes` enabled, short notes are skipped before analysis.
 
-The CLI prints one JSON result to stdout. Errors go to stderr with a nonzero exit code. It does not put credentials in command arguments or print them. Never print the API key or the contents of `data.json`.
+```sh
+node "CLI_PATH" bulk --config "CONFIG_PATH" --apply --recovery "RECOVERY_PATH" < batch.json
+```
+
+### Check batch results
+
+| Option | Effect |
+| --- | --- |
+| `--concurrency` | Process 1 to 3 notes at once (default 3). Notes share settings and vocabulary but have separate context. |
+| `--sort` | Order by `modified` (newest first), `created`, or `alphabetical`. Add `--reverse` to reverse the order. |
+| `--search TEXT` | Narrow the selection by title or folder. |
+| `--filter STATUS` | Filter results in the JSON report. Totals still cover the entire batch. |
+| `--quiet` | Suppress progress messages on standard error. |
+
+The JSON report includes outcomes, counts, settings, and the recovery path when applicable. Exit code `0` means complete, `1` means error or partial completion (including skips), and `130` means cancelled. Check the report before retrying to avoid repeating completed work.
+
+Tag Match skips changed notes and isolates individual errors. Provider-wide failures stop the queue. Ctrl+C cancels unfinished work. Completed changes remain available for undo, and pending requests may still incur charges.
+
+## Undo a bulk run
+
+Preview the changes offline with the recovery file from the batch.
+
+```sh
+node "CLI_PATH" bulk-undo --recovery "RECOVERY_PATH"
+```
+
+With approval, add `--apply` to restore the notes. Tag Match skips notes edited since tagging and leaves previously restored notes alone. Keep the recovery file until you no longer need it.
+
+## Override settings and providers
+
+Command-line flags take priority over the JSON `overrides` object, which takes priority over saved settings. Neither changes `data.json`.
+
+- `--only-tags 'research, writing'` considers only those tags, including new ones. Repeat the same list for `apply`. Specific lists ignore exclusions, sampling, and minimum uses. An empty list selects nothing.
+- `--exclude-tags 'admin, work/*'` filters the inventory. Tag names can include a leading `#`.
+- `--min-score 0.8` and `--max-tags 3` control recommendations in every mode. Existing tags are always skipped.
+
+Automatic selection considers up to 250 eligible tags or 20%, whichever is larger. In automatic, percentage, and count modes, `mostUsedPercent` sets the share drawn from your most-used tags (default 70%). Tag Match groups the remaining tags by how often you use them and samples from each group. For example, with 2,500 eligible tags, the defaults give you 350 most used and 150 sampled. The sample stays the same for the same note, inventory, and settings.
+
+To switch providers for one run, include the provider and model fields in `overrides`. Supply the matching key separately.
+
+| Provider | Model field (default) | Environment variable | API host |
+| --- | --- | --- | --- |
+| `typesafe` | `model` (`jev-latest`) | `TYPESAFE_API_KEY` | `api.typesafe.ai` |
+| `openrouter` | `openRouterModel` (`~typesafe/jev-latest`) | `OPENROUTER_API_KEY` | `openrouter.ai` |
+| `openai` | `openAiModel` (`gpt-6-luna`) | `OPENAI_API_KEY` | `api.openai.com` |
+| `gemini` | `geminiModel` (`gemini-decision-2`) | `GEMINI_API_KEY` | `generativelanguage.googleapis.com` |
+
+```json
+{"overrides": {"provider": "openai", "openAiModel": "gpt-6-luna"}}
+```
+
+Requests for each note run sequentially. Tag Match retries recognized tag-count limits with smaller batches. Other validation errors stop analysis without returning partial suggestions.
+
+## Reuse instructions from notes
+
+In `guidance` or `definitions`, put `[[Note]]` or `[[Folder/Note#Heading]]` on its own line. The CLI reads the note from the vault containing the plugin's `data.json`, even when Obsidian is closed. Keep one `tag = meaning` per line in linked definitions.
+
+```json
+{"overrides": {"guidance": "Tag topics the note explains or compares.\n[[Tagging rules#Projects]]\n\\[[Literal example]]"}}
+```
+
+During analysis, your provider receives the linked body or section without frontmatter. Tag Match doesn't expand links within that text. Write `\[[Example]]` in settings or `"\\[[Example]]"` in JSON to keep a standalone link literal. Use `preview` to catch missing notes or headings before making a paid request.
+
+## Privacy and safe writes
+
+Analysis sends the title, description, existing tags, sampled body, candidate tags, guidance, and relevant definitions to your provider. OpenRouter forwards requests to the model host.
+
+The CLI can edit files outside your vault if you specify their paths. It checks the note against its saved snapshot before writing. Recovery files contain original note text and are saved with owner-only permissions before each write. The recovery limit is about 64 MiB of original and updated text combined.
+
+## Reference for agents and scripts
+
+Find `tag-match.mjs` and `data.json` beside the installed `AGENT-CLI.md`. Run `node "CLI_PATH" --help` first and use the adjacent `data.json` for `--config`. Never print keys or settings file contents, or put credentials in arguments or overrides.
+
+Run these commands from the vault root with Obsidian open.
+
+| Command | How to use the result |
+| --- | --- |
+| `obsidian tags counts format=json` | Pass the array as `tags`. Numeric count strings are accepted. |
+| `obsidian tags path='folder/note.md' format=json` | Pass `rows.map(item => item.tag)` as `existingTags`. Obsidian takes a vault-relative path. Tag Match expects an absolute path for `--note`. |
+
+With Obsidian closed, supply the inventory or `--only-tags` and any inline tags yourself. Tag Match reads frontmatter tags automatically.
+
+Read JSON from standard output and diagnostics from standard error. Check the exit code and the reported changes before claiming success.

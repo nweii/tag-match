@@ -8,6 +8,8 @@ import { suggest, type HttpResponse, type Transport } from '../../src/client.ts'
 import { buildBatches, noteSeed, selectCandidates, type Note, type TagCount } from '../../src/core.ts';
 import { applyReviewPlan, parseReviewPlan, quickApplyFile, reviewFile } from './cli-workflow.ts';
 import { resolveCliCredential } from './credentials.ts';
+import { resolveInstructions } from '../../src/instructions.ts';
+import { cliInstructionVault } from './instruction-vault.ts';
 import { withOverrides } from './cli-overrides.ts';
 import { bulkTargets, runCliBulk, undoCliBulk } from './cli-bulk.ts';
 
@@ -34,6 +36,8 @@ Per-run options (do not change saved settings):
   --exclude-tags TEXT  Exclude tags or branches such as work/* (ignored with --only-tags)
   --min-score NUMBER  Minimum match probability, 0 through 1
   --max-tags NUMBER   Maximum recommendations per note, 1 through 1000
+  Put [[Note]] or [[Note#Heading]] on its own line in guidance or definitions to include vault text.
+  Use \\[[Note]] to keep a link literal (double the backslash in JSON).
   JSON input may include "overrides" with tagging settings. Flags take precedence.
   Provider overrides: {"provider":"gemini","geminiModel":"gemini-decision-2"}.
   Credentials: TYPESAFE_API_KEY, OPENROUTER_API_KEY, OPENAI_API_KEY, or GEMINI_API_KEY for the selected provider,
@@ -90,7 +94,8 @@ Tag selection:
   poolMode "specific" scores only that list, skipping existing tags and overriding exclusions and inventory selection.
   An empty specific set scores no tags; other modes use the inventory and selection settings below.
   Default (poolMode "auto") considers up to 250 tags, or 20% of all tags if that is more.
-  In default, percentage, and number modes, mostUsedPercent sets the share selected by use count; the rest is sampled.
+  In default, percentage, and number modes, mostUsedPercent sets the share of most-used tags.
+  Tag Match groups the remaining tags by how often you use them and samples from each group. The sample varies by note.
   mostUsedPercent accepts 0 through 100 and defaults to 70.
   Exclusions and tags already on the note are removed before this count. All and minimum-use modes remain literal.
 
@@ -236,6 +241,7 @@ export async function run(args: string[], signal = new AbortController().signal)
   let config = await loadConfig(parsed.configPath);
   const input = await readStdin();
   config = withOverrides(withOverrides(config, record(input) ? input.overrides : undefined), parsed.overrides);
+  if (parsed.command !== 'apply') config = await resolveInstructions(config, cliInstructionVault(parsed.configPath));
   const vocabularyValue = record(input) && input.tags === undefined && config.poolMode === 'specific' ? { ...input, tags: [] } : input;
   const targets = parsed.command === 'bulk' ? await bulkTargets(input, parsed.sort, parsed.reverse, parsed.search) : undefined;
   const vocabulary = ['bulk', 'review', 'quick-apply'].includes(parsed.command) ? vocabularyInput(vocabularyValue) : undefined;

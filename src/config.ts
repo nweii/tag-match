@@ -44,6 +44,19 @@ export const DEFAULTS: Config = {
   onlyTags: '', excludedTags: '', guidance: '', definitions: '',
 };
 
+// Check the ID format locally. The provider determines model availability and access.
+export function modelIdError(provider: Config['provider'], value: string): string | undefined {
+  const spec = PROVIDERS[provider];
+  const id = value.trim();
+  const example = DEFAULTS[spec.modelField];
+  if (provider === 'gemini') {
+    if (/^gemini-decision-\d+(?:[.-][a-z0-9]+)*$/.test(id)) return;
+  } else if (provider === 'openrouter') {
+    if (/^~?[\w-]+\/[a-z0-9]+(?:[._:-][a-z0-9]+)*$/i.test(id)) return;
+  } else if (/^[a-z0-9]+(?:[._:-][a-z0-9]+)*$/i.test(id)) return;
+  return `Enter a complete ${spec.label} model ID, such as ${example}.`;
+}
+
 export function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

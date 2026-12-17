@@ -5,9 +5,10 @@ import { type Config, normalizeConfig } from './config.ts';
 import { type CandidatePool, type Note, type TagCount, selectCandidates, buildBatches, noteSeed, rankJudgments, recommendations, tagKey } from './core.ts';
 import { suggest, type SuggestionResult } from './client.ts';
 import { inventory, applySuggestions } from './vault.ts';
+import { includesNote } from './instructions.ts';
 import { resolveProvider } from './provider.ts';
 import { hydrateCredentials } from './secret-storage.ts';
-import { PAGE_SIZE, inspectionLabel, listEnd } from './tag-list.ts';
+import { PAGE_SIZE, unscoredLabel, listEnd } from './tag-list.ts';
 import { renderSelectionControls } from './selection-controls.ts';
 
 export class ReviewModal extends Modal {
@@ -34,18 +35,20 @@ export class ReviewModal extends Modal {
   // A per-review copy: adjustments made in the modal never change the saved defaults.
   private config: Config;
   private readonly tags: TagCount[];
+  private readonly linkedInstructions: boolean;
   private running = false;
   private selectionValid: () => boolean = () => true;
   private applying = false;
 
-  constructor(app: App, plugin: TagMatchPlugin, file: TFile, note: Note, snapshot: string) {
+  constructor(app: App, plugin: TagMatchPlugin, file: TFile, note: Note, snapshot: string, config = plugin.settings) {
     super(app);
     this.plugin = plugin;
     this.file = file;
     this.note = note;
     this.snapshot = snapshot;
-    this.config = { ...plugin.settings };
+    this.config = { ...config };
     this.tags = inventory(app);
+    this.linkedInstructions = includesNote(plugin.settings.guidance) || includesNote(plugin.settings.definitions);
   }
 
   onOpen() {
@@ -107,12 +110,13 @@ export class ReviewModal extends Modal {
     headline.appendText(` ${pool.tags.length === 1 ? 'tag' : 'tags'} to score`);
     headline.createSpan({ cls: 'tag-match-detail', text: ` of ${pool.eligible.toLocaleString()} available` });
     this.overview.createEl('p', { cls: 'tag-match-overview-mix', text: this.config.poolMode === 'specific' ? 'Your specified tags'
-      : this.config.poolMode === 'all' ? 'Every available tag'
       : this.config.poolMode === 'minimum' ? `Tags used at least ${this.config.minimumUses.toLocaleString()} times`
-        : !pool.discovery ? 'Your most-used tags'
-          : !pool.frequent ? 'Sampled at random from across your vault'
-            : `${pool.frequent.toLocaleString()} most-used and ${pool.discovery.toLocaleString()} sampled at random` });
-    const sends = this.overview.createEl('p', { cls: 'tag-match-overview-sends', text: `Sends the title, description, tags, guidance, and ${prepared.truncated ? 'excerpts of the note' : 'full note'} (${prepared.sentChars.toLocaleString()} characters) to ` });
+        : pool.tags.length === pool.eligible ? 'Every available tag'
+          : !pool.discovery ? 'Most used'
+            : !pool.frequent ? 'Sampled from across your vault'
+              : `${pool.frequent.toLocaleString()} most used and ${pool.discovery.toLocaleString()} sampled` });
+    const instructions = this.linkedInstructions ? 'tagging instructions (including linked text)' : 'tagging instructions';
+    const sends = this.overview.createEl('p', { cls: 'tag-match-overview-sends', text: `Sends the title, description, tags, ${instructions}, and ${prepared.truncated ? 'note excerpts' : 'note body'} (${prepared.sentChars.toLocaleString()} characters) to ` });
     sends.createSpan({ cls: 'tag-match-nowrap', text: provider.model });
     sends.appendText(` via ${provider.label} in ${prepared.batches.length} ${prepared.batches.length === 1 ? 'request' : 'requests'}.`);
     if (!pool.tags.length) this.status.setText(this.config.poolMode === 'specific' && !this.config.onlyTags.trim()
@@ -260,7 +264,7 @@ export class ReviewModal extends Modal {
       if (probability === undefined) {
         checkbox.disabled = true;
         checkbox.checked = item.status === 'already-present';
-        label.createSpan({ cls: 'tag-match-row-meta', text: inspectionLabel(item, true) });
+        label.createSpan({ cls: 'tag-match-row-meta', text: unscoredLabel(item) });
         continue;
       }
       checkbox.checked = this.selected.has(item.tag);

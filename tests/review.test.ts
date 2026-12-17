@@ -126,6 +126,8 @@ test('review evaluates another sample without resending scored tags or losing ma
   const content = modal.contentEl as unknown as { textContent: string; all(tag: string): TestControl[] };
   assert.equal((modal as unknown as { titleEl: TestControl }).titleEl.textContent, 'Suggest tags for current note');
   assert.match(content.textContent, /A very long note title about sampling/);
+  assert.match(content.textContent, /1 most used and 1 sampled/);
+  assert.match(content.textContent, /Most used 50% · sampled 50%/);
   await content.all('button').find(button => button.textContent === 'Analyze note')?.click?.();
   const first = calls.flat();
   assert.equal(first.length, 2);
