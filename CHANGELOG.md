@@ -4,16 +4,31 @@ Notable changes to Tag Match are documented here using the Keep a Changelog form
 
 ## [Unreleased]
 
-## [0.6.1] - 2026-12-16
+## [0.7.0] - 2026-12-16
+
+### Tagging instructions
+
+You can now keep your tagging rules in one or more vault notes. Open **Settings → Tag Match → Tagging instructions** and put `[[Rules]]` or `[[Rules#Topics]]` on its own line alongside any instructions you type. Use **General guidance** for prose and **Tag definitions** for one `tag = meaning` per line.
+
+**If you already use links in these fields**, your saved text stays the same. During analysis, Tag Match now sends the linked guidance and relevant definitions to your provider. It skips frontmatter and leaves links inside the included text alone. Check **Preview instructions** before analyzing a note. Write `\[[Rules]]` to keep a standalone link literal.
+
+Tag Match flags missing notes, ambiguous names and missing headings in settings. It also warns when long instructions may leave too little room for the note.
+
+### Vault tags
+
+**Browse vault tags** shows which tags are most used, which may be sampled for a given note and which your rules exclude. Use counts line up on the right.
 
 ### CLI updates
 
-Obsidian updates the plugin separately from the optional CLI. Tag Match now shows a one-time notice when it detects a CLI update on desktop. The check runs locally.
+If you use the optional CLI, update it separately to use linked instructions in scripts and with agents. On desktop, Tag Match checks the installed CLI locally and shows a one-time notice when an update is available.
 
-To update the CLI, choose **Settings → Tag Match → Copy CLI update command**. Paste the command into a terminal (PowerShell on Windows) and press Enter. When it finishes, choose **Check CLI status** in Tag Match settings.
+Open **Settings → Tag Match → Command-line interface** and choose **Copy update command**. Paste it into a terminal (PowerShell on Windows) and press Enter. When it finishes, click the refresh icon to check the installed version.
+
+The same page includes first-time setup instructions and a prompt you can give an agent. CLI bulk reports now omit guidance and definitions to keep linked note content out of the report.
 
 ### Model settings
 
+- Clear the model field to use the provider's default. The empty field shows the default model ID as a placeholder.
 - Editing a model ID could save a partial value like `gemini-de`. Tag Match now flags malformed IDs inline and keeps the last valid value in the settings summary.
 - The plugin and CLI check the model ID format before sending note content. Your provider still determines model availability and access.
 
@@ -84,8 +99,8 @@ The author row now links to [More tools](https://thirdwind.fyi/) and [Buy me a c
 - Tagging dialogs previously jumped in height as content changed. They now keep a stable height and scroll longer content.
 - Note titles were clipped at the top of the single-note suggestion dialog. They now display fully, including wrapped lines.
 
-[Unreleased]: https://github.com/nweii/tag-match/compare/0.6.1...HEAD
-[0.6.1]: https://github.com/nweii/tag-match/compare/0.6.0...0.6.1
+[Unreleased]: https://github.com/nweii/tag-match/compare/0.7.0...HEAD
+[0.7.0]: https://github.com/nweii/tag-match/compare/0.6.0...0.7.0
 [0.6.0]: https://github.com/nweii/tag-match/compare/0.5.0...0.6.0
 [0.5.0]: https://github.com/nweii/tag-match/compare/0.4.2...0.5.0
 [0.4.2]: https://github.com/nweii/tag-match/compare/0.4.1...0.4.2
