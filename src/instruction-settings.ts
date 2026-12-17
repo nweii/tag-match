@@ -6,6 +6,12 @@ import { normalizeTag, parseDefinitions, STATE_BYTE_LIMIT, QUESTION_BYTE_LIMIT, 
 import { hasInstructionSyntax, includesNote, instructionReader, type InstructionField } from './instructions.ts';
 import { instructionVault, inventory } from './vault.ts';
 
+const definitionExample = '#sf = Science fiction. Skip references to San Francisco.';
+const placeholders = {
+  guidance: 'Example\nTag notes by what they’re about and what I might use them for. Skip topics mentioned only in passing.',
+  definitions: `Examples\n${definitionExample}\n#highlights = Use only when the note contains a passage marked ==like this==.`,
+};
+
 export function buildTaggingContextPrompt(config: Config, tags: TagCount[]): string {
   const sortedTags = [...tags].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
   const context = JSON.stringify({
@@ -27,7 +33,7 @@ Write rules the model can apply to one note at a time. It sees the title, descri
 Draft two short, copyable fields.
 
 1. In General guidance, state the relevant context about my vault and how to recognize a match in the note. Aim for under 100 words.
-2. In Tag definitions, explain ambiguous tags with one \`tag = meaning\` per line. Give a concrete sign that the tag fits and a close case to skip. For example, \`decisions = A choice and the reason for it. Skip lists of options still under discussion.\`
+2. In Tag definitions, explain ambiguous tags with one \`tag = meaning\` per line. Give a concrete sign that the tag fits and a close case to skip. For example, \`${definitionExample}\`
 
 If a rule depends on my intent, ask what evidence in the note would show it.
 
@@ -126,8 +132,7 @@ export function instructionSettingsPage(app: App, plugin: TagMatchPlugin): Setti
       input.rows = general ? 4 : 6;
       input.setAttribute('aria-label', labels[field]);
       input.setAttribute('aria-describedby', `${id} ${id}-feedback`);
-      area.setPlaceholder(general ? 'Tag topics the note explains or compares. Skip topics that appear only in a list of links.'
-        : 'decisions = A choice and the reason for it. Skip open questions.\nexperiments = A test with a recorded result. Skip proposed tests.')
+      area.setPlaceholder(placeholders[field])
         .setValue(plugin.settings[field]).onChange(value => {
           plugin.settings[field] = value;
           void plugin.saveSettings();

@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FileSystemAdapter, Notice, Platform, Setting } from 'obsidian';
 import { DEFAULTS, normalizeConfig, persistedConfig, type Config } from '../src/config.ts';
+import { parseDefinitions } from '../src/core.ts';
 import { PROVIDERS, resolveProvider } from '../src/provider.ts';
 import { notifyCliUpdate } from '../src/cli-settings.ts';
 import { TagMatchSettingsTab } from '../src/settings.ts';
@@ -276,6 +277,7 @@ test('tagging prompt copies current counts and context without credentials or lo
   assert.match(prompt, /one note at a time.*title, description, existing tags, and body or excerpts/);
   assert.match(prompt, /general guidance and that tag’s definition/);
   assert.match(prompt, /what evidence in the note/);
+  assert.match(prompt, /For example, `#sf = Science fiction\. Skip references to San Francisco\.`/);
   assert.match(prompt, /Prefer durable topics/);
   assert.match(prompt, /work = professional activity/);
   assert.match(prompt, /private\/\*/);
@@ -605,4 +607,27 @@ test('the first visit leads with plain examples and keeps link syntax and previe
   const [preview] = details;
   assert.equal(preview!.all('summary')[0]!.textContent, 'Preview instructions');
   assert.equal((preview as RenderElement & { hidden: boolean }).hidden, true);
+});
+
+test('instruction examples label empty fields and preserve highlight markup when used as definitions', async () => {
+  const { items, tab, plugin } = setup(true);
+  const rows = items.find(item => item.name === 'Tagging instructions')!.items![0]!.items!;
+  const field = (name: string) => renderElement(rendered(tab, rows.find(row => row.name === name)!))
+    .all('textarea')[0] as RenderElement & { placeholder: string };
+  const guidance = field('General guidance');
+  const definitions = field('Tag definitions');
+  assert.match(guidance.placeholder, /^Example\nTag notes by what they’re about/);
+  const [label, ...lines] = definitions.placeholder.split('\n');
+  assert.equal(label, 'Examples');
+  assert.deepEqual([...parseDefinitions(lines.join('\n'))], [
+    ['sf', 'Science fiction. Skip references to San Francisco.'],
+    ['highlights', 'Use only when the note contains a passage marked ==like this==.'],
+  ]);
+  assert.equal(guidance.value, '');
+  assert.equal(definitions.value, '');
+  await definitions.change!('#custom = My own rule');
+  await definitions.change!('');
+  const saved = persistedConfig(plugin.settings);
+  assert.equal(saved.guidance, '');
+  assert.equal(saved.definitions, '');
 });
