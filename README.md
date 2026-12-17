@@ -104,22 +104,22 @@ Long notes are sampled from the beginning, middle, and end within your text limi
 
 ### Tagging instructions
 
-Open **Settings → Tag Match → Tagging instructions**. The model evaluates one note at a time. If a tag depends on how you use your vault, explain that context in **General guidance**. Give the model something it can look for in the note.
+Open **Settings → Tag Match → Tagging instructions**. Both fields are optional. The examples disappear when you type. Leaving a field blank adds no custom rules to the model’s instructions.
 
-For example, “I study filmmaking. Tag a technique when the note explains how it changes a scene. Skip techniques the note only names.”
+Use **General guidance** for rules that apply across tags. The model evaluates one note at a time, so describe what to look for in that note.
 
-In **Tag definitions**, give each tag its own rule, one `tag = meaning` per line. For example, `editing = How cuts or shot order affect a scene. Skip revisions to written drafts.` Tag Match sends a definition only when scoring that tag.
+In **Tag definitions**, explain what a tag means in your vault. Write one `tag = meaning` per line. For example, `#sf = Science fiction. Skip references to San Francisco.` Tag Match sends a definition only when scoring that tag.
 
-![Tagging instructions with general rules, tag definitions and the option to draft instructions with an agent.](./assets/screenshots/tagging-context.png)
+![Empty tagging instruction fields show example guidance and definitions for #sf and #highlights.](./assets/screenshots/tagging-context.png)
 
 #### Reuse instructions from your vault
 
 You can mix your own text with links to one or more Markdown notes. Put each link on its own line in either field.
 
 ```text
-Tag a technique when the note explains how it changes a scene.
+Skip topics mentioned only in passing.
 [[My tagging rules]]
-[[Film handbook#Camera techniques]]
+[[Reading notes#Genres]]
 ```
 
 Tag Match sends the linked note body or section to your provider during analysis. It skips frontmatter and leaves links inside that text alone. Linked definitions still need one `tag = meaning` per line. For free-form notes, use **General guidance**.
