@@ -166,6 +166,9 @@ function bulkSummary(items: CliBulkItem[]) {
 export function bulkOutput(items: CliBulkItem[], config: Config, mode: string, cancelled: boolean, recoveryPath?: string) {
   const provider = resolveProvider(config);
   const settings: Partial<Config> = { ...config };
+  // Instructions can include entire vault notes. Keep them out of exported reports.
+  delete settings.guidance;
+  delete settings.definitions;
   for (const spec of Object.values(PROVIDERS)) { delete settings[spec.keyField]; delete settings[spec.secretField]; }
   const summary = bulkSummary(items);
   return { status: cancelled ? 'cancelled' : summary.failed || summary.skipped ? 'partial' : 'complete', mode,

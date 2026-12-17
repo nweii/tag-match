@@ -53,7 +53,7 @@ Use **Run in background** to keep working. Reopen progress through the notice, d
 
 Tag Match uses decision models to score each tag without generating prose. Under **Settings → Tag Match → Connection and agents**, each provider has its own API key and model fields. Switching providers preserves the other providers' settings.
 
-To change models, enter a compatible model ID in the provider's **model** field. The link beside the field lists supported models.
+To change models, enter a compatible model ID in the provider's **model** field. The link beside the field lists supported models. Clear the field to use the default shown in the placeholder.
 
 | Connection provider | Default model | Compatible model IDs |
 | --- | --- | --- |
@@ -72,11 +72,17 @@ Model limits and response times differ. Large tag selections use multiple reques
 
 **Selection method** sets how many vault tags to consider. Choose the default, a specific number or percentage, or **All tags**. Considering more tags can find more matches, but can take longer and use more API credits.
 
-When the selection is limited, **Selection mix** lets you balance your most-used tags with a sample of the rest. The sample varies between notes, giving less-used tags a chance without checking your entire vocabulary every time.
+With 2,500 eligible tags, the default settings consider 500 per note. **Selection mix** starts at 70% most used and 30% sampled. That gives you the 350 most-used tags plus a sample of 150 from the rest.
 
-After a review, **Score more tags** draws another random sample of the same size from tags that haven't been scored yet.
+Tag Match groups the remaining tags by how often you use them and draws from each group. That gives rarely used tags a chance. The sample varies by note. With the same tag inventory and settings, an unchanged note gets the same sample.
 
-![Tag selection settings showing a 500-tag shortlist split between most-used and sampled tags, with exclusions.](./assets/screenshots/tag-selection.png)
+After a review, **Score more tags** draws another sample from tags that haven't been scored yet.
+
+![Default selection of 500 tags, with 350 most used and 150 sampled.](./assets/screenshots/tag-selection.png)
+
+Open **Browse vault tags** to see how often you use each tag. **Most used** marks the top of the list after exclusions. **May be sampled** means the tag is eligible for the sample on any given note. **Excluded by rule** means Tag Match skips it every time those rules apply.
+
+![Vault tags filtered by “film” show which tags are most used, may be sampled, or are excluded by rule.](./assets/screenshots/vault-tags.png)
 
 ### A specific set of tags
 
@@ -88,33 +94,51 @@ For vault tag selection, **Excluded tags** removes tags before analysis. For exa
 
 **Adjust for this review** and **Adjust for this batch** override your saved settings for one run.
 
-### Suggestions and tagging context
+### How the model evaluates tags
 
 Tag Match chooses candidate tags locally, then asks the decision model to estimate the probability that each tag belongs on the note. The model receives the note's title, description, sampled body, and existing tags. It evaluates each candidate tag using your general guidance, any definition you supplied for that tag, and criteria for a meaningful match. Because tags are evaluated independently, several can qualify for the same note.
 
 Tag Match ranks those probabilities. **Minimum match score** sets how strong a match must be, while **Maximum tags to add** limits how many are preselected for review or added directly. You can change the selection in review mode before adding tags.
 
-Use short rules for general guidance, such as "Tag substantial topics. Skip passing mentions." Give individual tags a definition when your use differs from their ordinary meaning:
+Long notes are sampled from the beginning, middle, and end within your text limit. The review shows how many tags will be considered and whether the note was sampled before analysis.
+
+### Tagging instructions
+
+Open **Settings → Tag Match → Tagging instructions**. The model evaluates one note at a time. If a tag depends on how you use your vault, explain that context in **General guidance**. Give the model something it can look for in the note.
+
+For example, “I study filmmaking. Tag a technique when the note explains how it changes a scene. Skip techniques the note only names.”
+
+In **Tag definitions**, give each tag its own rule, one `tag = meaning` per line. For example, `editing = How cuts or shot order affect a scene. Skip revisions to written drafts.` Tag Match sends a definition only when scoring that tag.
+
+![Tagging instructions with general rules, tag definitions and the option to draft instructions with an agent.](./assets/screenshots/tagging-context.png)
+
+#### Reuse instructions from your vault
+
+You can mix your own text with links to one or more Markdown notes. Put each link on its own line in either field.
 
 ```text
-dev = Building, debugging, or maintaining software. Include implementation tutorials. Exclude general technology news without development content.
+Tag a technique when the note explains how it changes a scene.
+[[My tagging rules]]
+[[Film handbook#Camera techniques]]
 ```
 
-![Tagging context settings with guidance, tag definitions, and a prompt to draft guidance with an agent.](./assets/screenshots/tagging-context.png)
+Tag Match sends the linked note body or section to your provider during analysis. It skips frontmatter and leaves links inside that text alone. Linked definitions still need one `tag = meaning` per line. For free-form notes, use **General guidance**.
 
-Long notes are sampled from the beginning, middle, and end within your text limit. The review shows how many tags will be considered and whether the note was sampled before analysis.
+When you add a link, **Preview instructions** shows the expanded text locally. If two notes share a name, use a folder path. For long notes, link to a specific heading.
+
+Existing standalone links also expand after an update. To send the literal text `[[Example]]`, write `\[[Example]]`. Links in the middle of a sentence already stay literal.
 
 ## Agents and scripts
 
 Agents can review or apply tags to one note or a batch through the optional Node CLI. It uses the plugin's saved provider, model, tagging preferences, and Obsidian Secret reference. The CLI reads the Secret while that vault is open in Obsidian. An environment variable can supply the key when Obsidian is closed.
 
-To set up the CLI on desktop:
+On desktop, open **Settings → Tag Match → Command-line interface**.
 
-1. Choose **Copy install command** in Tag Match settings. Run the copied command in a terminal to install the CLI and agent guide beside the plugin without copying credentials.
-2. Choose **Check CLI status** to confirm the installation.
-3. Use **Copy agent instruction** to give your agent the installed guide's location.
+1. Choose **Copy install command**. Run the copied command in a terminal to install the CLI and agent guide beside the plugin without copying credentials.
+2. Return to **Command-line interface**. Tag Match checks for the CLI automatically. If you return before installation finishes, click the refresh icon to check again.
+3. To use Tag Match with an agent, choose **Copy agent prompt** and paste it into your agent’s chat.
 
-Obsidian updates the plugin separately from the CLI. When Tag Match loads, it checks the installed CLI locally. If the companion code has changed, a notice points you to **Settings → Tag Match → Copy CLI update command**. Paste the command into a terminal (PowerShell on Windows) and press Enter. When it finishes, select **Check CLI status** in Tag Match settings.
+Obsidian updates the plugin separately from the CLI. When Tag Match loads, it checks the installed CLI locally. If the companion code has changed, a notice points you to the **Copy update command** button under **Command-line interface**. Paste the command into a terminal (PowerShell on Windows) and press Enter. When it finishes, click the refresh icon in Tag Match settings to check the CLI status.
 
 The [agent guide](./docs/agent-cli.md) covers commands, bulk tagging and undo, credentials, and use without Obsidian.
 
@@ -129,13 +153,13 @@ To install without the community plugin browser:
 
 ## Privacy and network access
 
-Analysis sends the note title, description, existing tags, selected body text, candidate tags, tagging guidance, and relevant tag definitions to your chosen service: `api.typesafe.ai`, `openrouter.ai`, `api.openai.com`, or `generativelanguage.googleapis.com`. With OpenRouter, requests are routed to the model provider. Analysis starts only when you invoke it. There is no background vault scan sent to a model.
+Analysis sends the note title, description, existing tags, selected body text, candidate tags, tagging guidance, and relevant tag definitions, including text from linked instructions, to your chosen service: `api.typesafe.ai`, `openrouter.ai`, `api.openai.com`, or `generativelanguage.googleapis.com`. With OpenRouter, requests are routed to the model provider. Analysis starts only when you invoke it. There is no background vault scan sent to a model.
 
 API keys stay in Obsidian Secrets on the device where you enter them. The plugin's `data.json` stores only the selected secret's name. Synced settings may carry that name to another device, but not the key. Tag Match has no client-side telemetry. Provider data handling follows [TypeSafe's privacy policy](https://typesafe.ai/legal/privacy-policy) and, when selected, [OpenRouter's privacy policy](https://openrouter.ai/privacy), [OpenAI's API data policies](https://developers.openai.com/api/docs/guides/your-data), or the [Gemini API terms](https://ai.google.dev/gemini-api/terms).
 
 Copy buttons write to the system clipboard only when clicked. Tag Match never reads it.
 
-The Obsidian plugin operates within your vault. The optional CLI reads its explicit configuration path and can read or modify a Markdown file outside a vault when you supply that path. It does not search your filesystem for notes or credentials.
+The Obsidian plugin operates within your vault. The optional CLI uses the configuration file you specify. To resolve linked instructions, it looks up Markdown notes in the vault that contains the plugin's `data.json`. You can also give the CLI a path to a Markdown file outside the vault to review or tag it.
 
 ## About
 

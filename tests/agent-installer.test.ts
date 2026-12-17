@@ -28,7 +28,7 @@ test('companion installer writes only both release assets and preserves data.jso
   await writeFile(join(directory, 'data.json'), '{"apiKey":"secret"}');
   const result = await install(directory);
   assert.equal(result.code, 0);
-  assert.match(result.stdout, /In Tag Match settings, select Check CLI status\./);
+  assert.match(result.stdout, /Return to Command-line interface in Tag Match settings to check the version\./);
   assert.deepEqual((await readdir(directory)).sort(), ['AGENT-CLI.md', 'data.json', 'tag-match.mjs']);
   assert.equal(await readFile(join(directory, 'data.json'), 'utf8'), '{"apiKey":"secret"}');
   assert.equal(await readFile(join(directory, 'tag-match.mjs'), 'utf8'), 'cli fixture');

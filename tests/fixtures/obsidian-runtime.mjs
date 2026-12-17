@@ -1,5 +1,6 @@
 // Supplies the small Obsidian and DOM boundary needed to render settings callbacks in Node.
 export class TestElement {
+  get win() { return globalThis.activeWindow; }
   constructor(tag = 'div', options = {}) {
     this.tagName = tag.toUpperCase();
     this.text = options.text ?? '';

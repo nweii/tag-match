@@ -192,6 +192,9 @@ export function sampleBody(body: string, maxChars: number): { text: string; trun
     + marker + body.slice(-(available - 2 * section)), truncated: true };
 }
 
+export const STATE_BYTE_LIMIT = 28000;
+export const QUESTION_BYTE_LIMIT = 30000;
+
 export function buildBatches(note: Note, pool: CandidatePool, config: Config): {
   batches: TagBatch[]; truncated: boolean; sentChars: number;
 } {
@@ -209,7 +212,7 @@ export function buildBatches(note: Note, pool: CandidatePool, config: Config): {
   const encoder = new TextEncoder();
   const jsonBytes = (value: unknown) => encoder.encode(JSON.stringify(value)).length;
   const stateBytes = jsonBytes(state);
-  if (stateBytes > 28000) throw new Error('Note context is too large. Reduce note characters or tagging guidance.');
+  if (stateBytes > STATE_BYTE_LIMIT) throw new Error('Note context is too large. Reduce note characters or tagging guidance.');
   const batches: TagBatch[] = [];
   // Clef's serving schema caps questions at 64 (https://developers.cloudflare.com/ai/models/@cf/cloudflare/clef-flash/).
   // This also applies to the PrimeIntellect Clef route; OpenRouter itself has no universal 64-question cap.
@@ -222,7 +225,9 @@ export function buildBatches(note: Note, pool: CandidatePool, config: Config): {
       instructions: {
         question: 'Should this tag be added to `note`, following `tagging_guidance`? Evaluate this tag independently; several tags may apply.',
         tag: candidate.tag,
-        definition: definitions.get(tagKey(candidate.tag)) ?? 'Use the ordinary meaning of the tag.',
+        definition: definitions.get(tagKey(candidate.tag)) ?? (config.guidance.trim()
+          ? 'Use the meaning in the tagging guidance if given. Otherwise use the ordinary meaning of the tag.'
+          : 'Use the ordinary meaning of the tag.'),
       },
       criteria: {
         true: 'The tag describes a meaningful topic or function of the note and would help retrieve it, under the supplied tagging guidance.',
@@ -230,7 +235,7 @@ export function buildBatches(note: Note, pool: CandidatePool, config: Config): {
       },
     };
     const questionBytes = jsonBytes(question);
-    if (stateBytes + questionBytes > 30000) {
+    if (stateBytes + questionBytes > QUESTION_BYTE_LIMIT) {
       throw new Error(`Context for #${candidate.tag} is too large. Shorten its definition or the note context.`);
     }
     let request = decisionRequest(protocol, model, state, [...questions, question]);
