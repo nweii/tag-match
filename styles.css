@@ -172,6 +172,7 @@ label.tag-match-row-unavailable { cursor: default; }
   line-height: var(--line-height-normal);
   resize: vertical;
 }
+.tag-match-instruction-editor textarea::placeholder { color: var(--text-muted); opacity: 1; }
 .tag-match-instruction-editor textarea[aria-invalid="true"] { border-color: var(--text-error); }
 .tag-match-instruction-feedback { font-size: var(--font-ui-small); color: var(--text-warning); overflow-wrap: anywhere; }
 .tag-match-instruction-feedback.is-error { color: var(--text-error); }

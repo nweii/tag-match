@@ -10,6 +10,8 @@ Notable changes to Tag Match are documented here using the Keep a Changelog form
 
 You can now keep your tagging rules in one or more vault notes. Open **Settings → Tag Match → Tagging instructions** and put `[[Rules]]` or `[[Rules#Topics]]` on its own line alongside any instructions you type. Use **General guidance** for prose and **Tag definitions** for one `tag = meaning` per line.
 
+Both fields are optional. The examples show how to explain an abbreviation like `#sf` or a convention like marking `==highlights==`. Leave the fields blank to use only Tag Match’s built-in criteria.
+
 **If you already use links in these fields**, your saved text stays the same. During analysis, Tag Match now sends the linked guidance and relevant definitions to your provider. It skips frontmatter and leaves links inside the included text alone. Check **Preview instructions** before analyzing a note. Write `\[[Rules]]` to keep a standalone link literal.
 
 Tag Match flags missing notes, ambiguous names and missing headings in settings. It also warns when long instructions may leave too little room for the note.
