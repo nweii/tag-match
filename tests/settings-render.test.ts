@@ -94,13 +94,13 @@ test('a synced secret reference without a local key prompts for this device', ()
     const unselected = setup(true, 3, 'auto', true, { provider });
     const unselectedDefinition = unselected.items.find(item => item.name === name);
     assert.ok(unselectedDefinition);
-    assert.match(renderElement(rendered(unselected.tab, unselectedDefinition)).textContent, /API keys do not sync between devices\./);
+    assert.match(renderElement(rendered(unselected.tab, unselectedDefinition)).textContent, /[Yy]our key and this selection stay on this device\./);
 
     const missing = setup(true, 3, 'auto', true, { provider, [reference]: id });
     const definition = missing.items.find(item => item.name === name);
     assert.ok(definition);
     const setting = rendered(missing.tab, definition);
-    assert.match(renderElement(setting).textContent, /Key missing on this device\. Re-enter the API key in Obsidian Secrets, then select it here\./);
+    assert.match(renderElement(setting).textContent, /Key missing on this device\. Select the Obsidian Secret that holds your .+ key, or create one\./);
     assert.equal(renderElement(setting).all('select')[0]?.value, id);
 
     const loaded = setup(true, 3, 'auto', true, { provider, [reference]: id }, 'current', { [id]: 'private-key-value' });
@@ -108,7 +108,7 @@ test('a synced secret reference without a local key prompts for this device', ()
     assert.ok(loadedDefinition);
     const loadedSetting = rendered(loaded.tab, loadedDefinition);
     assert.doesNotMatch(renderElement(loadedSetting).textContent, /Key missing/);
-    assert.match(renderElement(loadedSetting).textContent, /API keys do not sync between devices\./);
+    assert.match(renderElement(loadedSetting).textContent, /[Yy]our key and this selection stay on this device\./);
     assert.doesNotMatch(renderElement(loadedSetting).textContent, /private-key-value/);
   }
 });

@@ -24,7 +24,7 @@ To review tags for your first note:
 
 1. [Install Tag Match from Community plugins](https://community.obsidian.md/plugins/tag-match). Enable it under **Settings → Community plugins**.
 2. In **Settings → Tag Match**, choose your **Tag matching provider** under **Setup**. Keep the default model.
-3. In the provider's API key field, create or select an Obsidian Secret containing your key. Enter the key on each device you use. Obsidian does not sync secret values.
+3. In the provider's API key field, create or select an Obsidian Secret containing your key. Do this on each device you use. Obsidian does not sync secrets, and Tag Match remembers your selection separately on each device, so the secret can have a different name on each one.
 4. Open a Markdown note. Run **Tag Match: Suggest tags for current note…** to open the review dialog.
 5. Choose **Analyze note**. Select the suggested tags you want, then choose **Add tags** to apply them.
 
@@ -130,7 +130,7 @@ Existing standalone links also expand after an update. To send the literal text 
 
 ## Agents and scripts
 
-Agents can review or apply tags to one note or a batch through the optional Node CLI. It uses the plugin's saved provider, model, tagging preferences, and Obsidian Secret reference. The CLI reads the Secret while that vault is open in Obsidian. An environment variable can supply the key when Obsidian is closed.
+Agents can review or apply tags to one note or a batch through the optional Node CLI. It uses the plugin's saved provider, model, and tagging preferences. While that vault is open in Obsidian, the CLI also uses the API key selected on that device. An environment variable can supply the key when Obsidian is closed.
 
 On desktop, open **Settings → Tag Match** and select **Command-line access** under **Setup**.
 
@@ -155,7 +155,7 @@ To install without the community plugin browser:
 
 Analysis sends the note title, description, existing tags, selected body text, candidate tags, tagging guidance, and relevant tag definitions, including text from linked instructions, to your chosen service: `api.typesafe.ai`, `openrouter.ai`, `api.openai.com`, or `generativelanguage.googleapis.com`. With OpenRouter, requests are routed to the model provider. Analysis starts only when you invoke it. There is no background vault scan sent to a model.
 
-API keys stay in Obsidian Secrets on the device where you enter them. The plugin's `data.json` stores only the selected secret's name. Synced settings may carry that name to another device, but not the key. Tag Match has no client-side telemetry. Provider data handling follows [TypeSafe's privacy policy](https://typesafe.ai/legal/privacy-policy) and, when selected, [OpenRouter's privacy policy](https://openrouter.ai/privacy), [OpenAI's API data policies](https://developers.openai.com/api/docs/guides/your-data), or the [Gemini API terms](https://ai.google.dev/gemini-api/terms).
+API keys stay in Obsidian Secrets on the device where you enter them. Your choice of secret is saved in Obsidian's local storage on that device, outside the vault. Neither the key nor the choice syncs. If you chose a secret in version 0.7.0 or earlier, its name stays in the plugin's `data.json`, and a device without its own choice tries that name first. Tag Match has no client-side telemetry. Provider data handling follows [TypeSafe's privacy policy](https://typesafe.ai/legal/privacy-policy) and, when selected, [OpenRouter's privacy policy](https://openrouter.ai/privacy), [OpenAI's API data policies](https://developers.openai.com/api/docs/guides/your-data), or the [Gemini API terms](https://ai.google.dev/gemini-api/terms).
 
 Copy buttons write to the system clipboard only when clicked. Tag Match never reads it.
 
