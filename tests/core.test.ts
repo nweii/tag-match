@@ -1,7 +1,7 @@
 // Exercises candidate selection, independent Noul batching, response validation, retries, and cancellation.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULTS, normalizeConfig, type Config } from '../src/config.ts';
+import { DEFAULTS, normalizeConfig, PROVIDER_NAMES, type Config } from '../src/config.ts';
 import { buildBatches, parseJudgments, recommendations, selectCandidates, parseOnlyTags, thinNoteMessage } from '../src/core.ts';
 import { BatchEvaluationError, evaluate, suggest, type Transport } from '../src/client.ts';
 import { OPEN_ROUTER_ENDPOINT, resolveProvider, TYPE_SAFE_ENDPOINT } from '../src/provider.ts';
@@ -199,6 +199,29 @@ test('batches pack independent Noul questions up to the byte budget', () => {
   assert.equal(question.type, 'noul');
   assert.equal(question.instructions.definition, 'meaning '.repeat(120).trim());
   assert.equal(Object.keys(first.request.questions).length, first.tags.length);
+});
+
+test('every provider fills each request to the byte limit without exceeding it', () => {
+  const tags = Array.from({ length: 1200 }, (_, index) => ({ tag: `tópic-${index}`, count: 1 }));
+  for (const provider of PROVIDER_NAMES) {
+    const settings = config({ provider, poolMode: 'all' });
+    const { model } = resolveProvider(settings);
+    const { batches } = buildBatches({ ...note, body: '“Quoted” text.\n'.repeat(300) }, selectCandidates(tags, [], settings), settings);
+    assert.ok(batches.length > 1);
+    assert.equal(batches.flatMap(batch => batch.tags).length, tags.length);
+    const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
+    for (const [index, { request }] of batches.entries()) {
+      assert.ok(bytes(request) <= 55_000, `${provider} batch ${index} is over the limit`);
+      const next = batches[index + 1]?.request;
+      if (!next) continue;
+      const first = Array.isArray(next.questions) ? next.questions[0]! : next.questions.tag_0!;
+      const count = Object.keys(request.questions).length;
+      const fuller = Array.isArray(request.questions)
+        ? { ...request, questions: [...request.questions, { ...first, name: `tag_${count}` }] }
+        : { ...request, questions: { ...request.questions, [`tag_${count}`]: first } };
+      assert.ok(bytes(fuller) > 55_000, `${provider} batch ${index} (${model}) had room for another tag`);
+    }
+  }
 });
 
 test('threshold and max-add cap are independent from candidate count', () => {
