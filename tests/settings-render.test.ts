@@ -113,6 +113,24 @@ test('a synced secret reference without a local key prompts for this device', ()
   }
 });
 
+test('showing reloaded settings discards the old value in a focused field but leaves instruction editors focused', async () => {
+  for (const instructions of [false, true]) {
+    const { tab, plugin } = setup(true, 3, 'auto', true, { maxTagsToAdd: 40 });
+    let blurred = false; let updates = 0;
+    // Like Obsidian's number field, this saves what it shows when it loses focus.
+    const focused = { closest: () => instructions ? {} : null,
+      blur: () => { blurred = true; void tab.setControlValue('maxTagsToAdd', 32); } };
+    Object.assign(tab, { update: () => { updates++; },
+      containerEl: { contains: (element: unknown) => element === focused, ownerDocument: { activeElement: focused } } });
+    tab.showReloadedSettings();
+    assert.equal(plugin.settings.maxTagsToAdd, 40);
+    assert.equal(blurred, !instructions);
+    assert.equal(updates, 1);
+    await tab.setControlValue('maxTagsToAdd', 7);
+    assert.equal(plugin.settings.maxTagsToAdd, 7);
+  }
+});
+
 function rendered(tab: TagMatchSettingsTab, definition: Definition): Setting {
   return (tab as unknown as { renderSettingDefinition(value: Definition): Setting }).renderSettingDefinition(definition);
 }

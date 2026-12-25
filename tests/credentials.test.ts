@@ -170,7 +170,7 @@ test('settings changed on disk while Obsidian is open survive the next save and 
   const synced: { data: Record<string, unknown> } = { data: { typeSafeSecretId: 'mini-name', maxTagsToAdd: 5 } };
   const plugin = await load(device({ 'mini-name': 'mini-key' }), synced);
   const refreshed: unknown[] = [];
-  Object.assign((plugin as unknown as { settingsTab: object }).settingsTab, { update: () => { refreshed.push(plugin.settings.maxTagsToAdd); } });
+  Object.assign((plugin as unknown as { settingsTab: object }).settingsTab, { showReloadedSettings: () => { refreshed.push(plugin.settings.maxTagsToAdd); } });
   synced.data = { typeSafeSecretId: 'laptop-name', maxTagsToAdd: 9, guidance: 'From the laptop' };
   await plugin.onExternalSettingsChange();
   assert.deepEqual(refreshed, [9]);
