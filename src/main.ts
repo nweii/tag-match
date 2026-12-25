@@ -23,6 +23,7 @@ export default class TagMatchPlugin extends Plugin {
   readonly buildIdentifier = typeof __TAG_MATCH_BUILD__ === 'string' ? __TAG_MATCH_BUILD__ : '';
   declare settings: Config;
   agentCliStatus: AgentCliStatus = { kind: 'missing' };
+  private settingsTab?: TagMatchSettingsTab;
   private syncedKeyLinks: KeyLinks = {};
   private saveQueue: Promise<void> = Promise.resolve();
   private reviews = new Set<ReviewModal>();
@@ -71,16 +72,10 @@ export default class TagMatchPlugin extends Plugin {
         catch { new Notice('Could not copy diagnostics. Try again.'); }
       } });
     }
-    const data: unknown = await this.loadData();
-    this.syncedKeyLinks = keyLinks(data);
-    const deviceKeyLinks = loadDeviceKeyLinks(this.app, this.manifest.id);
-    const loaded = { ...normalizeConfig(data), ...deviceKeyLinks };
-    const migrated = migrateLegacyCredentials(loaded, this.app.secretStorage);
-    this.settings = hydrateCredentials(migrated.config, this.app.secretStorage);
-    adoptKeyLinks(this.settings, deviceKeyLinks, this.app, this.manifest.id);
-    if (migrated.changed) await this.saveData(persistedConfig(this.settings, this.syncedKeyLinks));
+    await this.loadSettings();
     await this.refreshAgentCliStatus();
-    this.addSettingTab(new TagMatchSettingsTab(this.app, this));
+    this.settingsTab = new TagMatchSettingsTab(this.app, this);
+    this.addSettingTab(this.settingsTab);
     if (typeof __TAG_MATCH_CLI_IDENTITY__ === 'string' && this.agentCliStatus.kind === 'different') {
       this.app.workspace.onLayoutReady(() => notifyCliUpdate(this, __TAG_MATCH_CLI_IDENTITY__));
     }
@@ -182,6 +177,26 @@ export default class TagMatchPlugin extends Plugin {
         typeof __TAG_MATCH_CLI_IDENTITY__ === 'string' ? __TAG_MATCH_CLI_IDENTITY__ : null,
         this.manifest.version, source, true, this.manifest.id === 'tag-match-dev' ? this.buildIdentifier : undefined);
     } catch { this.agentCliStatus = { kind: 'unknown', version: null }; }
+  }
+
+  private async loadSettings() {
+    const data: unknown = await this.loadData();
+    this.syncedKeyLinks = keyLinks(data);
+    const deviceKeyLinks = loadDeviceKeyLinks(this.app, this.manifest.id);
+    const loaded = { ...normalizeConfig(data), ...deviceKeyLinks };
+    const migrated = migrateLegacyCredentials(loaded, this.app.secretStorage);
+    this.settings = hydrateCredentials(migrated.config, this.app.secretStorage);
+    adoptKeyLinks(this.settings, deviceKeyLinks, this.app, this.manifest.id);
+    if (migrated.changed) await this.saveData(persistedConfig(this.settings, this.syncedKeyLinks));
+  }
+
+  // Every save writes all settings, so without this the next one would undo a change that sync or another program made on disk.
+  async onExternalSettingsChange() {
+    // Let a save already in progress finish, so memory matches what is on disk.
+    await this.saveQueue.catch(() => {});
+    try { await this.loadSettings(); }
+    catch { new Notice('Could not reload Tag Match settings.'); return; }
+    this.settingsTab?.update();
   }
 
   async saveSettings() {
