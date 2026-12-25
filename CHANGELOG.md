@@ -4,6 +4,10 @@ Notable changes to Tag Match are documented here using the Keep a Changelog form
 
 ## [Unreleased]
 
+### Fixed
+
+- Preparing requests takes less time when Tag Match considers many tags, so Obsidian stays more responsive in large vaults. The requests themselves are unchanged.
+
 ## [0.7.0] - 2026-12-16
 
 ### Tagging instructions
