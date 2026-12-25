@@ -191,7 +191,9 @@ export default class TagMatchPlugin extends Plugin {
     catch { new Notice('Could not save Tag Match settings.'); }
   }
 
-  async linkKey(provider: ProviderName, id: string) {
+  // Obsidian's secret picker passes null when the selection is cleared. An empty ID records that choice on this device.
+  async linkKey(provider: ProviderName, picked: string | null) {
+    const id = picked ?? '';
     const { keyField, secretField } = PROVIDERS[provider];
     // Drop the previous key first. Without a link, a key left in memory would be saved to data.json as a legacy key.
     this.settings = hydrateCredentials({ ...this.settings, [keyField]: '', [secretField]: id }, this.app.secretStorage);

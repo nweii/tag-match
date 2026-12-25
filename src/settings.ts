@@ -145,9 +145,9 @@ export class TagMatchSettingsTab extends PluginSettingTab {
           return [
             { name: `${spec.label} API key`, desc: secretDescription(this.plugin.settings[spec.secretField], spec.label),
               visible, aliases: ['credential', 'token'], render: (setting: Setting) => {
-                new SecretComponent(this.app, setting.controlEl).setValue(this.plugin.settings[spec.secretField]).onChange(async value => {
+                new SecretComponent(this.app, setting.controlEl).setValue(this.plugin.settings[spec.secretField]).onChange(async (value: string | null) => {
                   await this.plugin.linkKey(name, value);
-                  setting.setDesc(secretDescription(value, spec.label));
+                  setting.setDesc(secretDescription(this.plugin.settings[spec.secretField], spec.label));
                 });
               } },
             { name: `${spec.label} model`, desc: modelDescription(spec.label, spec.modelsUrl), visible,

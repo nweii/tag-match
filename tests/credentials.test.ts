@@ -143,7 +143,8 @@ test('clearing a selection never writes the key to data.json and stays cleared',
   const synced = { data: { typeSafeSecretId: 'shared-name', openRouterSecretId: 'router-name' } };
   const mini = device({ 'shared-name': 'private-key', 'router-name': 'private-router-key' });
   const plugin = await load(mini, synced);
-  await plugin.linkKey('typesafe', ''); await plugin.linkKey('openrouter', '');
+  // Obsidian's picker passes null when a selection is cleared, although its types say string.
+  await plugin.linkKey('typesafe', null); await plugin.linkKey('openrouter', '');
   assert.doesNotMatch(JSON.stringify(synced.data), /private/);
   const reopened = (await load(mini, synced)).credentialSnapshot();
   assert.equal(reopened.apiKey, ''); assert.equal(reopened.openRouterApiKey, '');
