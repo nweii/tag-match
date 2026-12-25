@@ -19,6 +19,7 @@ const selectionDisplayClass = (kind: SelectionDisplayKind) => `tag-match-selecti
 export class TagMatchSettingsTab extends PluginSettingTab {
   private plugin: TagMatchPlugin;
   private cliState = { installCopied: false, confirmedUntil: 0 };
+  private discardingEdit = false;
   private selectionDisplays: { element: HTMLElement; kind: SelectionDisplayKind }[] = [];
   constructor(app: App, plugin: TagMatchPlugin) { super(app, plugin); this.plugin = plugin; }
 
@@ -30,6 +31,7 @@ export class TagMatchSettingsTab extends PluginSettingTab {
   }
 
   async setControlValue(key: string, value: unknown) {
+    if (this.discardingEdit) return;
     const provider = modelProvider(key);
     if (provider && (typeof value !== 'string' || modelOverrideError(provider, value))) return;
     this.plugin.settings = normalizeConfig({ ...this.plugin.settings, [key]: value });
@@ -37,6 +39,21 @@ export class TagMatchSettingsTab extends PluginSettingTab {
     if (['poolMode', 'poolPercent', 'poolCount', 'minimumUses', 'mostUsedPercent', 'onlyTags', 'excludedTags'].includes(key)) {
       this.refreshSelectionDisplays(); this.refreshDomState();
     } else this.update();
+  }
+
+  // Shows settings that were reloaded from disk. Obsidian does not redraw a focused control, and leaving it would save its old value.
+  async showReloadedSettings() {
+    const focused = this.containerEl.ownerDocument.activeElement as HTMLElement | null;
+    // The instruction editors redraw even in focus and save each keystroke, so typing there can continue.
+    if (focused && this.containerEl.contains(focused) && !focused.closest('.tag-match-instruction-editor')) {
+      this.discardingEdit = true;
+      try {
+        focused.blur();
+        // A number field awaits validation before saving, so its save arrives after blur returns.
+        await new Promise(resolve => { window.setTimeout(resolve, 0); });
+      } finally { this.discardingEdit = false; }
+    }
+    this.update();
   }
 
   private registerSelectionDisplay(element: HTMLElement, kind: SelectionDisplayKind, selection?: CandidatePool) {
