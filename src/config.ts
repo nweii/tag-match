@@ -1,5 +1,5 @@
 // Defines the shared settings used by Obsidian and the CLI, including validation.
-import { PROVIDERS, type ModelField } from './provider.ts';
+import { PROVIDERS, type ModelField, type SecretField } from './provider.ts';
 
 export const PROVIDER_NAMES = ['typesafe', 'openrouter', 'openai', 'gemini'] as const;
 
@@ -93,17 +93,32 @@ export function normalizeConfig(value: unknown): Config {
 }
 
 type KeyField = 'apiKey' | 'openRouterApiKey' | 'openAiApiKey' | 'geminiApiKey';
-export type PersistedConfig = Omit<Config, KeyField | ModelField> & Partial<Pick<Config, KeyField | ModelField>>;
+// Which Obsidian Secret holds each provider's key. Secret names differ between devices, so each device keeps its own links.
+export type KeyLinks = Partial<Record<SecretField, string>>;
+export type PersistedConfig = Omit<Config, KeyField | ModelField | SecretField> & Partial<Pick<Config, KeyField | ModelField | SecretField>>;
 
-export function persistedConfig(config: Config): PersistedConfig {
+export function keyLinks(value: unknown): KeyLinks {
+  const links: KeyLinks = {};
+  if (!record(value)) return links;
+  for (const { secretField } of Object.values(PROVIDERS)) {
+    const id = value[secretField];
+    if (typeof id === 'string') links[secretField] = id.trim();
+  }
+  return links;
+}
+
+// `synced` holds the links already in data.json. They are written back unchanged because devices without their own link still start from them.
+export function persistedConfig(config: Config, synced: KeyLinks = {}): PersistedConfig {
   const normalized = normalizeConfig(config);
   const { apiKey, openRouterApiKey, openAiApiKey: _openAiApiKey, geminiApiKey: _geminiApiKey, ...saved }: PersistedConfig = normalized;
   // A model left at its default is not saved, so a later default reaches it.
   for (const { modelField } of Object.values(PROVIDERS)) {
     if (saved[modelField] === DEFAULTS[modelField]) delete saved[modelField];
   }
+  for (const { secretField } of Object.values(PROVIDERS)) delete saved[secretField];
   return {
     ...saved,
+    ...synced,
     ...(!normalized.typeSafeSecretId && apiKey ? { apiKey } : {}),
     ...(!normalized.openRouterSecretId && openRouterApiKey ? { openRouterApiKey } : {}),
   };

@@ -7,7 +7,6 @@ import { inventory } from './vault.ts';
 import { PROVIDERS, resolveProvider } from './provider.ts';
 import { instructionSettingsPage } from './instruction-settings.ts';
 import { cliSettingsPage } from './cli-settings.ts';
-import { hydrateCredentials } from './secret-storage.ts';
 import { settingsSelection, VocabularyModal } from './vault-tags.ts';
 
 type SettingKey = keyof Config;
@@ -130,9 +129,9 @@ export class TagMatchSettingsTab extends PluginSettingTab {
       return fragment;
     };
     const secretDescription = (id: string, providerName: string) => id && !this.app.secretStorage.getSecret(id)?.trim()
-      ? 'Key missing on this device. Re-enter the API key in Obsidian Secrets, then select it here.'
-      : id ? 'API keys do not sync between devices.'
-        : `Choose an Obsidian Secret for ${providerName}. API keys do not sync between devices.`;
+      ? `Key missing on this device. Select the Obsidian Secret that holds your ${providerName} key, or create one.`
+      : id ? 'Your key and this selection stay on this device.'
+        : `Choose an Obsidian Secret for ${providerName}. Your key and this selection stay on this device.`;
     const development = this.plugin.manifest.id === 'tag-match-dev';
     return [
       { name: development ? 'Tag Match Dev' : 'Tag Match', desc: intro },
@@ -147,9 +146,7 @@ export class TagMatchSettingsTab extends PluginSettingTab {
             { name: `${spec.label} API key`, desc: secretDescription(this.plugin.settings[spec.secretField], spec.label),
               visible, aliases: ['credential', 'token'], render: (setting: Setting) => {
                 new SecretComponent(this.app, setting.controlEl).setValue(this.plugin.settings[spec.secretField]).onChange(async value => {
-                  this.plugin.settings[spec.secretField] = value;
-                  this.plugin.settings = hydrateCredentials(this.plugin.settings, this.app.secretStorage);
-                  await this.plugin.saveSettings();
+                  await this.plugin.linkKey(name, value);
                   setting.setDesc(secretDescription(value, spec.label));
                 });
               } },

@@ -1,7 +1,8 @@
 // Registers Obsidian commands and settings while keeping all tagging decisions in shared modules.
 import { ButtonComponent, Notice, Platform, Plugin, normalizePath, requestUrl, type TFile } from 'obsidian';
-import { type Config, normalizeConfig, persistedConfig } from './config.ts';
-import { hydrateCredentials, migrateLegacyCredentials } from './secret-storage.ts';
+import { type Config, type KeyLinks, keyLinks, normalizeConfig, persistedConfig } from './config.ts';
+import { adoptKeyLinks, hydrateCredentials, keyLinksStorageKey, loadDeviceKeyLinks, migrateLegacyCredentials } from './secret-storage.ts';
+import { PROVIDERS, type ProviderName } from './provider.ts';
 import { type Transport } from './client.ts';
 import { resolveInstructions } from './instructions.ts';
 import { applySuggestions, inventory, instructionVault, readNote } from './vault.ts';
@@ -22,6 +23,7 @@ export default class TagMatchPlugin extends Plugin {
   readonly buildIdentifier = typeof __TAG_MATCH_BUILD__ === 'string' ? __TAG_MATCH_BUILD__ : '';
   declare settings: Config;
   agentCliStatus: AgentCliStatus = { kind: 'missing' };
+  private syncedKeyLinks: KeyLinks = {};
   private saveQueue: Promise<void> = Promise.resolve();
   private reviews = new Set<ReviewModal>();
   private bulkModals = new Set<BulkTagModal>();
@@ -69,10 +71,14 @@ export default class TagMatchPlugin extends Plugin {
         catch { new Notice('Could not copy diagnostics. Try again.'); }
       } });
     }
-    const loaded = normalizeConfig(await this.loadData());
+    const data: unknown = await this.loadData();
+    this.syncedKeyLinks = keyLinks(data);
+    const deviceKeyLinks = loadDeviceKeyLinks(this.app, this.manifest.id);
+    const loaded = { ...normalizeConfig(data), ...deviceKeyLinks };
     const migrated = migrateLegacyCredentials(loaded, this.app.secretStorage);
     this.settings = hydrateCredentials(migrated.config, this.app.secretStorage);
-    if (migrated.changed) await this.saveData(persistedConfig(this.settings));
+    adoptKeyLinks(this.settings, deviceKeyLinks, this.app, this.manifest.id);
+    if (migrated.changed) await this.saveData(persistedConfig(this.settings, this.syncedKeyLinks));
     await this.refreshAgentCliStatus();
     this.addSettingTab(new TagMatchSettingsTab(this.app, this));
     if (typeof __TAG_MATCH_CLI_IDENTITY__ === 'string' && this.agentCliStatus.kind === 'different') {
@@ -179,10 +185,21 @@ export default class TagMatchPlugin extends Plugin {
   }
 
   async saveSettings() {
-    const snapshot = persistedConfig(this.settings);
+    const snapshot = persistedConfig(this.settings, this.syncedKeyLinks);
     this.saveQueue = this.saveQueue.catch(() => {}).then(() => this.saveData(snapshot));
     try { await this.saveQueue; }
     catch { new Notice('Could not save Tag Match settings.'); }
+  }
+
+  async linkKey(provider: ProviderName, id: string) {
+    const { keyField, secretField } = PROVIDERS[provider];
+    // Drop the previous key first. Without a link, a key left in memory would be saved to data.json as a legacy key.
+    this.settings = hydrateCredentials({ ...this.settings, [keyField]: '', [secretField]: id }, this.app.secretStorage);
+    try {
+      this.app.saveLocalStorage(keyLinksStorageKey(this.manifest.id),
+        { ...loadDeviceKeyLinks(this.app, this.manifest.id), [secretField]: id });
+    } catch { new Notice('Could not save the API key selection on this device.'); }
+    await this.saveSettings();
   }
 
   credentialSnapshot(): Config {
