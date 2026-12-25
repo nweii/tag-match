@@ -34,7 +34,7 @@ Look for `pool.tags` in the JSON output. The `pool.inspected` list explains whic
 
 ## Connect to a provider
 
-Network commands can use paid credits. To use the key you saved in Obsidian Secrets, enable Obsidian’s CLI and keep this vault open. Add the key on each device. Only its name syncs.
+Network commands can use paid credits. To use the key you saved in Obsidian Secrets, enable Obsidian’s CLI and keep this vault open. Add and select the key on each device. Neither the key nor the selection syncs.
 
 To run with Obsidian closed, set your [provider’s environment variable](#override-settings-and-providers). This takes precedence over the saved key. Offline commands need no key.
 

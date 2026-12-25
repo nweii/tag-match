@@ -18,7 +18,7 @@ function fixture() {
     process: async (file: TFile, transform: (value: string) => string) => {
       const next = transform(content.get(file.path)!); content.set(file.path, next); return next;
     } }, metadataCache: { getTags: () => ({ '#design': 3 }), getFileCache: () => null },
-    secretStorage: { getSecret: () => 'test-key' } };
+    secretStorage: { getSecret: () => 'test-key' }, loadLocalStorage: () => null, saveLocalStorage: () => {} };
   const locks = new Set<string>();
   const transport: Transport = async request => ({ status: 200, json: { answers: Object.fromEntries(
     Object.keys(request.questions).map(key => [key, { type: 'noul', noul: 0.9 }])) } });

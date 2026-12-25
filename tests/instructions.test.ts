@@ -20,7 +20,7 @@ test('existing standalone links work immediately and stay in both saved fields a
   const original = {
     guidance: '  Keep café topics.  \r\n  [[Rules]]\r\n[[Handbook#Examples]]\r\n  ',
     definitions: '\t#type = Kind of note  \r\n[[Handbook#Definitions]]\r\n',
-    onlyTags: '  research, type\n', excludedTags: '  admin/*\n', geminiSecretId: 'selected-key',
+    onlyTags: '  research, type\n', excludedTags: '  admin/*\n',
   };
   const { vault, reads, lists } = fixture({
     'Rules.md': '\uFEFF---\nprivate: property\n---\nPrefer stable tags.\n[[Other]]',

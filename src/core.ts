@@ -194,6 +194,7 @@ export function sampleBody(body: string, maxChars: number): { text: string; trun
 
 export const STATE_BYTE_LIMIT = 28000;
 export const QUESTION_BYTE_LIMIT = 30000;
+const REQUEST_BYTE_LIMIT = 55000;
 
 export function buildBatches(note: Note, pool: CandidatePool, config: Config): {
   batches: TagBatch[]; truncated: boolean; sentChars: number;
@@ -218,8 +219,22 @@ export function buildBatches(note: Note, pool: CandidatePool, config: Config): {
   // This also applies to the PrimeIntellect Clef route; OpenRouter itself has no universal 64-question cap.
   const maxQuestions = config.provider === 'openrouter'
     && ['cloudflare/clef', 'cloudflare/clef-flash'].includes(model) ? 64 : Infinity;
+  const requestBytes = (batchState: unknown, batchQuestions: TagQuestion[]) =>
+    jsonBytes(decisionRequest(protocol, model, batchState, batchQuestions));
+  const emptyBytes = requestBytes(state, []);
+  const wrapperBytes = requestBytes(null, []);
+  // Measure each question once instead of reserializing the growing request. Later questions add a comma and a longer index.
+  const addedBytes = (questionBytes: number, index: number) =>
+    questionBytes + (index ? 1 : 0) + String(index).length - 1;
   let questions: TagQuestion[] = [];
-  let batch: TagBatch = { request: decisionRequest(protocol, model, state, questions), tags: [] };
+  let tags: string[] = [];
+  let bytes = emptyBytes;
+  const finishBatch = () => {
+    batches.push({ request: decisionRequest(protocol, model, state, questions), tags });
+    questions = [];
+    tags = [];
+    bytes = emptyBytes;
+  };
   for (const candidate of pool.tags) {
     const question = {
       instructions: {
@@ -238,21 +253,17 @@ export function buildBatches(note: Note, pool: CandidatePool, config: Config): {
     if (stateBytes + questionBytes > QUESTION_BYTE_LIMIT) {
       throw new Error(`Context for #${candidate.tag} is too large. Shorten its definition or the note context.`);
     }
-    let request = decisionRequest(protocol, model, state, [...questions, question]);
-    if (batch.tags.length && (batch.tags.length >= maxQuestions || jsonBytes(request) > 55000)) {
-      batches.push(batch);
-      questions = [];
-      batch = { request: decisionRequest(protocol, model, state, questions), tags: [] };
-      request = decisionRequest(protocol, model, state, [question]);
-    }
-    if (jsonBytes(request) > 55000) {
+    const encodedBytes = requestBytes(null, [question]) - wrapperBytes;
+    if (tags.length && (tags.length >= maxQuestions
+      || bytes + addedBytes(encodedBytes, tags.length) > REQUEST_BYTE_LIMIT)) finishBatch();
+    bytes += addedBytes(encodedBytes, tags.length);
+    if (bytes > REQUEST_BYTE_LIMIT) {
       throw new Error(`Context for #${candidate.tag} is too large. Shorten its definition or the note context.`);
     }
     questions.push(question);
-    batch.request = request;
-    batch.tags.push(candidate.tag);
+    tags.push(candidate.tag);
   }
-  if (batch.tags.length) batches.push(batch);
+  if (tags.length) finishBatch();
   return { batches, truncated: sampled.truncated, sentChars: sampled.text.length };
 }
 

@@ -4,7 +4,7 @@ import type { Config } from './config.ts';
 export type ProviderName = Config['provider'];
 export type Protocol = 'systemone' | 'openai' | 'gemini';
 type KeyField = 'apiKey' | 'openRouterApiKey' | 'openAiApiKey' | 'geminiApiKey';
-type SecretField = 'typeSafeSecretId' | 'openRouterSecretId' | 'openAiSecretId' | 'geminiSecretId';
+export type SecretField = 'typeSafeSecretId' | 'openRouterSecretId' | 'openAiSecretId' | 'geminiSecretId';
 export type ModelField = 'model' | 'openRouterModel' | 'openAiModel' | 'geminiModel';
 
 export interface ProviderSpec {
