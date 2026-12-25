@@ -3,9 +3,10 @@ import { parseDocument, isMap, isNode, isSeq } from 'yaml';
 import { normalizeTag, tagKey } from './core.ts';
 
 export function splitDocument(content: string) {
-  const match = /^(?:\uFEFF)?---\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)(?:\r?\n|$)/.exec(content);
+  // Check for an immediate closing delimiter before looking past an empty property block.
+  const match = /^(?:\uFEFF)?---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)??(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/.exec(content);
   if (!match) return { frontmatter: null, body: content, prefix: '', newline: content.includes('\r\n') ? '\r\n' : '\n' };
-  return { frontmatter: match[1]!, body: content.slice(match[0].length), prefix: match[0],
+  return { frontmatter: match[1] ?? '', body: content.slice(match[0].length), prefix: match[0],
     newline: content.includes('\r\n') ? '\r\n' : '\n' };
 }
 

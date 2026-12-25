@@ -3,7 +3,8 @@ import { type App, ButtonComponent, Modal, Notice, SearchComponent, Setting, typ
 import type TagMatchPlugin from './main.ts';
 import { type Config, normalizeConfig } from './config.ts';
 import { parseDefinitions, parseOnlyTags } from './core.ts';
-import { inventory } from './vault.ts';
+import { hasInstructionSyntax, resolveInstructions } from './instructions.ts';
+import { inventory, instructionVault } from './vault.ts';
 import { resolveProvider } from './provider.ts';
 import { hydrateCredentials } from './secret-storage.ts';
 import { PAGE_SIZE } from './tag-list.ts';
@@ -25,6 +26,7 @@ export class BulkTagModal extends Modal {
   private config!: Config;
   private controller = new AbortController();
   private reserved: { path: string; controller: AbortController }[] = [];
+  private preparing = false;
   private running = false;
   private undoing = false;
   private started = false;
@@ -217,7 +219,7 @@ export class BulkTagModal extends Modal {
 
   private updateStartButton() {
     const count = this.files.length;
-    this.start.setDisabled(!count || !this.validSettings()).setButtonText(count
+    this.start.setDisabled(this.preparing || !count || !this.validSettings()).setButtonText(count
       ? `Add tags to ${count.toLocaleString()} ${count === 1 ? 'note' : 'notes'}` : 'Add tags');
   }
 
@@ -244,17 +246,31 @@ export class BulkTagModal extends Modal {
   }
 
   private async run() {
-    if (this.isClosed() || this.running || this.started || !this.files.length || !this.validSettings()) return;
+    if (this.isClosed() || this.preparing || this.running || this.started || !this.files.length || !this.validSettings()) return;
     let tags: ReturnType<typeof inventory>;
     try {
-      this.config = hydrateCredentials(this.config, this.app.secretStorage);
-      if (!resolveProvider(this.config).apiKey.trim()) throw new Error('Add an API key in Tag Match settings, then try this batch again.');
-      parseDefinitions(this.config.definitions);
-      if (this.config.poolMode === 'specific' && !parseOnlyTags(this.config.onlyTags).length) {
+      let config = this.config;
+      if (hasInstructionSyntax(config.guidance) || hasInstructionSyntax(config.definitions)) {
+        const original = config;
+        this.preparing = true;
+        this.updateStartButton();
+        try { config = await resolveInstructions(config, instructionVault(this.app)); }
+        finally {
+          this.preparing = false;
+          if (!this.isClosed()) this.updateStartButton();
+        }
+        if (this.isClosed() || this.config !== original || !this.files.length || !this.validSettings()) return;
+      }
+      config = hydrateCredentials(config, this.app.secretStorage);
+      if (!resolveProvider(config).apiKey.trim()) throw new Error('Add an API key in Tag Match settings, then try this batch again.');
+      parseDefinitions(config.definitions);
+      if (config.poolMode === 'specific' && !parseOnlyTags(config.onlyTags).length) {
         throw new Error('Enter at least one tag in “Tags”.');
       }
       tags = inventory(this.app);
+      this.config = config;
     } catch (error) {
+      if (this.isClosed()) return;
       this.setStatus(error instanceof Error ? error.message : 'Could not prepare the batch. Check Tag Match settings and try again.');
       return;
     }

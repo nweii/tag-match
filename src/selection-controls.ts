@@ -64,7 +64,7 @@ export function renderSelectionControls(container: HTMLElement, config: Config, 
     });
     return valid;
   }
-  if (mode === 'percent') new Setting(container).setName('Selection size').setDesc('Share of all tags').addSlider(slider => {
+  if (mode === 'percent') new Setting(container).setName('Selection size').setDesc('Share of eligible tags').addSlider(slider => {
     slider.sliderEl.setAttribute('aria-label', 'Selection size, percentage of available tags');
     slider.setLimits(1, 100, 1).setValue(config.poolPercent).setDisplayFormat(value => `${value}%`)
       .onChange(value => update({ poolPercent: value }));
@@ -75,7 +75,7 @@ export function renderSelectionControls(container: HTMLElement, config: Config, 
   if (mode === 'count') whole('poolCount', 'Selection size');
   if (mode === 'minimum') whole('minimumUses', 'Minimum uses');
   if (['auto', 'percent', 'count'].includes(mode)) {
-    const mixLabel = (value: number) => `Most-used ${value}% · sampled ${100 - value}%`;
+    const mixLabel = (value: number) => `Most used ${value}% · sampled ${100 - value}%`;
     const mix = new Setting(container).setName('Selection mix').setDesc(mixLabel(config.mostUsedPercent));
     mix.addSlider(slider => {
       slider.sliderEl.setAttribute('aria-label', 'Selection mix, most-used percentage');

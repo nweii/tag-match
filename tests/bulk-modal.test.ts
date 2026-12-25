@@ -489,3 +489,93 @@ test('a batch can include short notes without changing the saved Skip short note
     modal.dispose();
   }
 });
+
+test('upgrading does not rewrite existing settings and review and quick apply resolve the current instructions', async () => {
+  const { default: TagMatchPlugin } = await import('../src/main.ts');
+  const { app, files, content, plugin: mock } = fixture();
+  const guide = files[2]!;
+  const original = { ...mock.settings,
+    guidance: '  Check the topic. \r\n[[third#Guidance]]\r\n\\[[Literal]]\r\n',
+    definitions: '[[third#Terms]]\nother = Value   \n', excludedTags: 'private/*', onlyTags: 'other, design',
+  };
+  const native = { ...app, workspace: { getActiveFile: () => files[0], on: () => ({}) },
+    vault: { ...app.vault, configDir: 'settings', adapter: { exists: async () => false },
+      getFileByPath: (path: string) => files.find(file => file.path === path), cachedRead: app.vault.read } };
+  const saved: Record<string, unknown>[] = [];
+  const load = async () => {
+    const plugin = new TagMatchPlugin(native as never, { id: 'tag-match', version: '0.7.0' } as never);
+    plugin.loadData = async () => structuredClone(saved.at(-1) ?? original);
+    plugin.saveData = async (data: Record<string, unknown>) => { saved.push(structuredClone(data)); };
+    await plugin.onload();
+    return plugin;
+  };
+  const plugin = await load();
+  assert.equal(saved.length, 0);
+  const requests: string[] = [];
+  plugin.transport = async (...args) => { requests.push(JSON.stringify(args[0])); return mock.transport(...args); };
+  const actions = plugin as unknown as {
+    openReview(): Promise<void>; quickApply(): Promise<void>;
+    reviews: Set<{ contentEl: { all(tag: string): Control[] }; close(): void }>;
+  };
+  content.set(guide.path, '# Guidance\nInitial rule.\n# Terms\ndesign = Visual systems');
+  await actions.openReview();
+  assert.equal(requests.length, 0);
+  const [review] = actions.reviews;
+  assert.ok(review);
+  assert.match(review.contentEl.all('p').map(row => row.textContent).join(' '), /including linked text/);
+  content.set(guide.path, '# Guidance\nNew rule.\n# Terms\ndesign = Visual systems');
+  await review.contentEl.all('button').find(btn => btn.textContent === 'Analyze note')!.click!();
+  review.close();
+  await actions.quickApply();
+  assert.equal(requests.length, 2);
+  assert.match(requests[0]!, /Initial rule/);
+  assert.match(requests[1]!, /New rule/);
+  for (const request of requests) {
+    assert.match(request, /Visual systems/);
+    assert.match(request, /\[\[Literal\]\]/);
+    assert.doesNotMatch(request, /third#|other = Value/);
+  }
+  assert.equal(saved.length, 0);
+  plugin.settings.maxTagsToAdd = 8;
+  await plugin.saveSettings();
+  plugin.onunload();
+  const reopened = await load();
+  assert.equal(saved.length, 1);
+  for (const field of ['guidance', 'definitions', 'onlyTags', 'excludedTags', 'typeSafeSecretId'] as const) {
+    assert.equal(saved[0]![field], original[field]);
+    assert.equal(reopened.settings[field], original[field]);
+  }
+  assert.equal(reopened.settings.maxTagsToAdd, 8);
+  reopened.onunload();
+});
+
+test('bulk uses one instruction snapshot for every note and stops before any writes on a broken link', async () => {
+  const { app, files, content, plugin, locks } = fixture();
+  const before = new Map(content);
+  let reads = 0;
+  Object.assign(app.vault, { getFileByPath: (path: string) => files.find(file => file.path === path),
+    cachedRead: async () => { reads++; return '# Rules\nShared instructions\n# Terms\ndesign = Visual systems'; } });
+  const requests: string[] = [];
+  const transport = plugin.transport;
+  plugin.transport = async (...args) => { requests.push(JSON.stringify(args[0])); return transport(...args); };
+  plugin.settings.guidance = '[[Missing]]';
+  const bad = new BulkTagModal(app as never, plugin as never, files.slice(0, 2));
+  bad.open();
+  await startBatch(bad);
+  assert.match(controls(bad).textContent, /Couldn’t find “Missing”/);
+  assert.deepEqual(content, before);
+  assert.equal(requests.length, 0);
+  assert.equal(locks.size, 0);
+  bad.close();
+  plugin.settings.guidance = '[[third#Rules]]';
+  plugin.settings.definitions = '[[third#Terms]]';
+  const modal = new BulkTagModal(app as never, plugin as never, files.slice(0, 2));
+  modal.open();
+  await startBatch(modal);
+  assert.equal(reads, 1);
+  assert.equal(requests.length, 2);
+  for (const request of requests) assert.match(request, /Shared instructions.*Visual systems/);
+  assert.equal(plugin.settings.guidance, '[[third#Rules]]');
+  assert.equal(plugin.settings.definitions, '[[third#Terms]]');
+  modal.close();
+});

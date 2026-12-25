@@ -3,9 +3,11 @@ import { ButtonComponent, Notice, Platform, Plugin, normalizePath, requestUrl, t
 import { type Config, normalizeConfig, persistedConfig } from './config.ts';
 import { hydrateCredentials, migrateLegacyCredentials } from './secret-storage.ts';
 import { type Transport } from './client.ts';
-import { applySuggestions, inventory, readNote } from './vault.ts';
+import { resolveInstructions } from './instructions.ts';
+import { applySuggestions, inventory, instructionVault, readNote } from './vault.ts';
 import { suggest } from './client.ts';
 import { thinNoteMessage } from './core.ts';
+import { notifyCliUpdate } from './cli-settings.ts';
 import { TagMatchSettingsTab } from './settings.ts';
 import { ReviewModal } from './review.ts';
 import { BulkTagModal, filesInScope } from './bulk-modal.ts';
@@ -73,6 +75,9 @@ export default class TagMatchPlugin extends Plugin {
     if (migrated.changed) await this.saveData(persistedConfig(this.settings));
     await this.refreshAgentCliStatus();
     this.addSettingTab(new TagMatchSettingsTab(this.app, this));
+    if (typeof __TAG_MATCH_CLI_IDENTITY__ === 'string' && this.agentCliStatus.kind === 'different') {
+      this.app.workspace.onLayoutReady(() => notifyCliUpdate(this, __TAG_MATCH_CLI_IDENTITY__));
+    }
     this.addCommand({ id: 'find-matching-tags', name: 'Suggest tags for current note…',
       checkCallback: checking => {
         if (!this.app.workspace.getActiveFile()) return false;
@@ -190,7 +195,8 @@ export default class TagMatchPlugin extends Plugin {
     if (!file || file.extension !== 'md') { new Notice('Open a Markdown note first.'); return; }
     try {
       const { note, snapshot } = await readNote(this.app, file);
-      const modal = new ReviewModal(this.app, this, file, note, snapshot);
+      const config = await resolveInstructions(this.settings, instructionVault(this.app));
+      const modal = new ReviewModal(this.app, this, file, note, snapshot, config);
       this.reviews.add(modal);
       const close = modal.onClose.bind(modal);
       modal.onClose = () => { close(); this.reviews.delete(modal); };
@@ -216,7 +222,7 @@ export default class TagMatchPlugin extends Plugin {
     const progress = new Notice('Preparing tag analysis…', 0);
     try {
       const { note, snapshot } = await readNote(this.app, file);
-      const config = this.credentialSnapshot();
+      const config = await resolveInstructions(this.credentialSnapshot(), instructionVault(this.app));
       const thin = thinNoteMessage(note, config, 'Use Analyze note to review suggestions.');
       if (thin) { progress.hide(); new Notice(thin); return; }
       const result = await suggest(note, inventory(this.app), config, this.transport,

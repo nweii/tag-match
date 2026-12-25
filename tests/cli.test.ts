@@ -1,7 +1,7 @@
 // Runs the source CLI as a subprocess to verify JSON-only output and preview coverage.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -260,4 +260,64 @@ test('Gemini CLI provider override sends the API key header and text questions',
   assert.equal(suggested.code, 0, suggested.stderr);
   assert.deepEqual(output(suggested.stdout).recommended.map(item => item.tag), ['design']);
   assert.doesNotMatch(suggested.stdout, /synthetic-key/);
+});
+
+test('CLI reads linked instructions from the configured vault and keeps their content out of reports', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'tag-match-linked-'));
+  const root = join(directory, 'Example');
+  const plugin = join(root, 'custom-config', 'plugins', 'tag-match');
+  await mkdir(plugin, { recursive: true });
+  await mkdir(join(root, 'Reference'));
+  const config = join(plugin, 'data.json');
+  const file = join(root, 'Note.md');
+  const guide = join(root, 'Reference', 'Guide.md');
+  const original = JSON.stringify({ poolMode: 'specific', onlyTags: 'art', guidance: '[[Guide#Rules]]\n\\[[Not in vault]]',
+    definitions: '[[Reference/Guide#Tags]]', skipShortNotes: false, apiKey: 'synthetic-key' });
+  await writeFile(config, original);
+  await writeFile(file, 'Visual composition.');
+  await writeFile(guide, '# Rules\nPrivate notes on tagging\n# Tags\nart = Sketchbooks and journals');
+  const batch = await cli(['bulk', '--config', config], JSON.stringify({ notes: [file] }));
+  assert.equal(batch.code, 0, batch.stderr);
+  assert.equal(output(batch.stdout).results[0]?.status, 'previewed');
+  assert.doesNotMatch(batch.stdout + batch.stderr, /Private notes|Sketchbooks|synthetic-key|Not in vault|Guide#/);
+  const analysis = await cli(['review', '--config', config, '--note', file], '{}', true);
+  assert.equal(analysis.code, 0, analysis.stderr);
+  assert.doesNotMatch(analysis.stdout, /Private notes|Sketchbooks|synthetic-key/);
+  await writeFile(guide, '# Rules\nNew guidance\n# Tags\nNot a valid definition');
+  const invalid = await cli(['quick-apply', '--config', config, '--note', file], '{}', true);
+  assert.equal(invalid.code, 1);
+  assert.match(invalid.stderr, /Guide#Tags.*tag = meaning/);
+  assert.equal(await readFile(file, 'utf8'), 'Visual composition.');
+  assert.equal(await readFile(config, 'utf8'), original);
+  const override = await cli(['preview', '--config', config], JSON.stringify({ overrides: { guidance: '[[Unknown]]' } }));
+  assert.equal(override.code, 1);
+  assert.match(override.stderr, /Couldn’t find “Unknown”/);
+  const apply = await cli(['apply', '--config', config], JSON.stringify({ plan: JSON.parse(analysis.stdout) as unknown, selectedTags: ['art'] }));
+  assert.equal(apply.code, 0, apply.stderr);
+  assert.match(await readFile(file, 'utf8'), /art/);
+});
+
+test('CLI never follows hidden or symlinked instruction files, and an escaped link needs no vault', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'tag-match-linked-'));
+  const root = join(directory, 'Notes');
+  const plugin = join(root, 'settings', 'plugins', 'tag-match-dev');
+  await mkdir(plugin, { recursive: true });
+  await mkdir(join(root, '.private'));
+  await writeFile(join(root, '.private', 'Hidden.md'), 'Private');
+  await writeFile(join(plugin, 'AGENT-CLI.md'), 'Not a vault note.');
+  await writeFile(join(directory, 'Outside.md'), 'Outside vault');
+  await symlink(join(directory, 'Outside.md'), join(root, 'Link.md'), 'file');
+  const config = join(plugin, 'data.json');
+  const run = async (path: string, guidance: string) => {
+    await writeFile(path, JSON.stringify({ guidance, poolMode: 'specific', onlyTags: 'one' }));
+    return cli(['preview', '--config', path], JSON.stringify({ note: { title: 'Note', body: 'Body', existingTags: [] } }));
+  };
+  for (const ref of ['[[Hidden]]', '[[Link]]', '[[Outside]]', '[[AGENT-CLI]]']) {
+    const result = await run(config, ref);
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /Couldn’t find/);
+  }
+  const loose = join(directory, 'settings.json');
+  assert.match((await run(loose, '[[Rules]]')).stderr, /data.json inside your vault/);
+  assert.equal((await run(loose, '\\[[Rules]]')).code, 0);
 });
