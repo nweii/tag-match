@@ -4,41 +4,29 @@ Notable changes to Tag Match are documented here using the Keep a Changelog form
 
 ## [Unreleased]
 
-## [0.7.0] - 2026-12-16
+## [0.7.0] - 2026-12-25
 
-### Tagging instructions
+### Added
 
-You can now keep your tagging rules in one or more vault notes. Open **Settings → Tag Match → Tagging instructions** and put `[[Rules]]` or `[[Rules#Topics]]` on its own line alongside any instructions you type. Use **General guidance** for prose and **Tag definitions** for one `tag = meaning` per line.
+- In **Tagging instructions**, you can now point to vault notes that hold your **General guidance** or **Tag definitions**, in both the plugin and the CLI. Put `[[Note]]` or `[[Note#Heading]]` on its own line; Tag Match sends the linked text without frontmatter, leaves links inside it alone, and shows the resolved text locally in **Preview instructions**.
+- On desktop, Tag Match checks an installed CLI at startup and shows a one-time notice when an update is available.
 
-Both fields are optional. The examples show how to explain an abbreviation like `#sf` or a convention like marking `==highlights==`. Leave the fields blank to use only Tag Match’s built-in criteria.
+### Changed
 
-**If you already use links in these fields**, your saved text stays the same. During analysis, Tag Match now sends the linked guidance and relevant definitions to your provider. It skips frontmatter and leaves links inside the included text alone. Check **Preview instructions** before analyzing a note. Write `\[[Rules]]` to keep a standalone link literal.
+- Any wikilink already on its own line in **General guidance** or **Tag definitions** (such as `[[Rules]]`) now sends the linked note’s text to your provider during analysis. Write `\[[Rules]]` to keep a standalone link literal; links inside a sentence stay literal.
+- Updating the plugin leaves the optional CLI unchanged. Update it separately under **Setup → Command-line access** (**Copy update command**) to use linked instructions.
+- Tags without an entry in **Tag definitions** now use any meaning explained in **General guidance** before falling back to their ordinary meaning.
+- Regrouped settings. **Connection and agents** is now **Setup**, holding **Tag matching provider** and **Command-line access**. **Tagging guidance** (now **General guidance**), **Tag definitions**, and the agent drafting prompt moved from **Tagging context** to **How the model evaluates tags → Tagging instructions**.
+- Clear a provider’s model field to use its default model, which now appears as the placeholder.
+- **Browse vault tags** now shows how your rules treat each tag (such as **Most used**, **May be sampled**, or **Excluded by rule**) instead of a single random sample.
+- CLI bulk reports now omit `guidance` and `definitions` so linked note text is not written into reports.
+- The settings footer now links to [More tools](https://thirdwind.fyi/) and [Buy me a coffee](https://buymeacoffee.com/nthnwei).
 
-Tag Match flags missing notes, ambiguous names and missing headings in settings. It also warns when long instructions may leave too little room for the note.
+### Fixed
 
-### Vault tags
-
-**Browse vault tags** shows which tags are most used, which may be sampled for a given note and which your rules exclude. Use counts line up on the right.
-
-### Setup and CLI updates
-
-In **Settings → Tag Match**, **Setup** groups your tag matching provider, API key and model. On desktop, **Command-line access** shows **Optional** until you install the command-line interface (CLI), then the installed version or **Update available**.
-
-If you use the CLI with scripts or agents, update it separately to use linked instructions. Tag Match checks the installed CLI locally and shows a one-time notice when an update is available.
-
-Under **Setup**, open **Command-line access** and choose **Copy update command**. Paste it into a terminal (PowerShell on Windows) and press Enter. When it finishes, click the refresh icon to check the installed version.
-
-The same page includes first-time setup instructions and a prompt you can give an agent. CLI bulk reports now omit guidance and definitions to keep linked note content out of the report.
-
-### Model settings
-
-- Clear the model field to use the provider's default. The empty field shows the default model ID as a placeholder.
-- Editing a model ID could save a partial value like `gemini-de`. Tag Match now flags malformed IDs inline and keeps the last valid value in the settings summary.
-- The plugin and CLI check the model ID format before sending note content. Your provider still determines model availability and access.
-
-### Settings footer
-
-The author row now links to [More tools](https://thirdwind.fyi/) and [Buy me a coffee](https://buymeacoffee.com/nthnwei).
+- Editing a provider model field could save a partial ID (such as `gemini-de`) and send note content before failing. Settings now flag malformed IDs inline and keep the last valid model, and both the plugin and CLI check the format before sending requests.
+- Adding tags to a note with an empty properties block, or with trailing spaces after its `---`, wrote a second properties block above the first and left the original in the note body. Tag Match now adds tags to the existing block.
+- Searching in **Browse vault tags** with a leading `#` (such as `#film`) now matches tags instead of returning no results.
 
 ## [0.6.0] - 2026-12-15
 
