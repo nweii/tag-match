@@ -196,7 +196,7 @@ export default class TagMatchPlugin extends Plugin {
     await this.saveQueue.catch(() => {});
     try { await this.loadSettings(); }
     catch { new Notice('Could not reload Tag Match settings.'); return; }
-    this.settingsTab?.showReloadedSettings();
+    await this.settingsTab?.showReloadedSettings();
   }
 
   async saveSettings() {

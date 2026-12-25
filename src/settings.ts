@@ -42,12 +42,16 @@ export class TagMatchSettingsTab extends PluginSettingTab {
   }
 
   // Shows settings that were reloaded from disk. Obsidian does not redraw a focused control, and leaving it would save its old value.
-  showReloadedSettings() {
+  async showReloadedSettings() {
     const focused = this.containerEl.ownerDocument.activeElement as HTMLElement | null;
     // The instruction editors redraw even in focus and save each keystroke, so typing there can continue.
     if (focused && this.containerEl.contains(focused) && !focused.closest('.tag-match-instruction-editor')) {
       this.discardingEdit = true;
-      try { focused.blur(); } finally { this.discardingEdit = false; }
+      try {
+        focused.blur();
+        // A number field awaits validation before saving, so its save arrives after blur returns.
+        await new Promise(resolve => { window.setTimeout(resolve, 0); });
+      } finally { this.discardingEdit = false; }
     }
     this.update();
   }

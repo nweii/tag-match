@@ -117,12 +117,13 @@ test('showing reloaded settings discards the old value in a focused field but le
   for (const instructions of [false, true]) {
     const { tab, plugin } = setup(true, 3, 'auto', true, { maxTagsToAdd: 40 });
     let blurred = false; let updates = 0;
-    // Like Obsidian's number field, this saves what it shows when it loses focus.
+    window.setTimeout = ((callback: () => void) => setTimeout(callback, 0)) as never;
+    // Like Obsidian's number field, this awaits validation after losing focus, then saves what it shows.
     const focused = { closest: () => instructions ? {} : null,
-      blur: () => { blurred = true; void tab.setControlValue('maxTagsToAdd', 32); } };
+      blur: () => { blurred = true; void (async () => { await undefined; await tab.setControlValue('maxTagsToAdd', 32); })(); } };
     Object.assign(tab, { update: () => { updates++; },
       containerEl: { contains: (element: unknown) => element === focused, ownerDocument: { activeElement: focused } } });
-    tab.showReloadedSettings();
+    await tab.showReloadedSettings();
     assert.equal(plugin.settings.maxTagsToAdd, 40);
     assert.equal(blurred, !instructions);
     assert.equal(updates, 1);
