@@ -1,13 +1,14 @@
 // Resolves provider credentials without exposing their values through saved plugin data or process arguments.
 import { spawn } from 'node:child_process';
-import { dirname, resolve, sep } from 'node:path';
+import { basename, dirname, resolve, sep } from 'node:path';
 import type { Config } from '../../src/config.ts';
 import { PROVIDERS } from '../../src/provider.ts';
+import { keyLinksStorageKey } from '../../src/secret-storage.ts';
 
 export type CredentialProvider = Config['provider'];
 const details = (provider: CredentialProvider) => {
   const spec = PROVIDERS[provider];
-  return { key: spec.keyField, reference: spec.secretField, env: spec.env };
+  return { label: spec.label, key: spec.keyField, reference: spec.secretField, env: spec.env };
 };
 
 export function vaultDirectory(configPath: string): string | null {
@@ -36,9 +37,12 @@ export async function resolveCliCredential(config: Config, configPath: string,
   const item = details(config.provider); const envKey = environment[item.env]?.trim();
   if (envKey) return { ...config, [item.key]: envKey };
   if (config[item.key]) return config;
-  const id = config[item.reference]; const cwd = vaultDirectory(configPath);
-  if (!id || !cwd) throw new Error(`Set ${item.env}, or use a Tag Match config inside a vault with a saved Obsidian Secret.`);
-  const expression = `JSON.stringify({tagMatchVault:app.vault.adapter.getBasePath(),tagMatchSecret:app.secretStorage.getSecret(${JSON.stringify(id)})})`;
+  const cwd = vaultDirectory(configPath);
+  if (!cwd) throw new Error(`Set ${item.env}, or use a Tag Match config inside a vault with a saved Obsidian Secret.`);
+  // The link lives in this device's Obsidian storage. The one in data.json applies only until this device has its own.
+  const storageKey = JSON.stringify(keyLinksStorageKey(basename(dirname(resolve(configPath)))));
+  const link = `app.loadLocalStorage(${storageKey})?.${item.reference}??${JSON.stringify(config[item.reference])}`;
+  const expression = `(id=>JSON.stringify({tagMatchVault:app.vault.adapter.getBasePath(),tagMatchSecret:id?app.secretStorage.getSecret(id):null}))(${link})`;
   let stdout: string;
   try { ({ stdout } = await runner('obsidian', ['eval', `code=${expression}`], { cwd })); }
   catch { throw new Error(`Could not read the saved Obsidian Secret. Open Obsidian for this vault or set ${item.env}.`); }
@@ -47,6 +51,6 @@ export async function resolveCliCredential(config: Config, configPath: string,
   const result = JSON.parse(match) as { tagMatchVault: string; tagMatchSecret: string | null };
   if (resolve(result.tagMatchVault) !== resolve(cwd)) throw new Error('Obsidian opened a different vault. Open the configured vault and try again.');
   const value = result.tagMatchSecret?.trim();
-  if (!value) throw new Error(`The selected Obsidian Secret is empty. Choose another secret or set ${item.env}.`);
+  if (!value) throw new Error(`No ${item.label} key is selected on this device. Select one in Tag Match settings or set ${item.env}.`);
   return { ...config, [item.key]: value };
 }
