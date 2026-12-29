@@ -165,3 +165,20 @@ test('unavailable device storage still allows the synced selection', async () =>
   const plugin = await load(mini, { data: { typeSafeSecretId: 'shared-name' } });
   assert.equal(plugin.credentialSnapshot().apiKey, 'mini-key');
 });
+
+test('settings changed on disk while Obsidian is open survive the next save and refresh the settings tab', async () => {
+  const synced: { data: Record<string, unknown> } = { data: { typeSafeSecretId: 'mini-name', maxTagsToAdd: 5 } };
+  const plugin = await load(device({ 'mini-name': 'mini-key' }), synced);
+  const refreshed: unknown[] = [];
+  Object.assign((plugin as unknown as { settingsTab: object }).settingsTab, { showReloadedSettings: () => { refreshed.push(plugin.settings.maxTagsToAdd); } });
+  synced.data = { typeSafeSecretId: 'laptop-name', maxTagsToAdd: 9, guidance: 'From the laptop' };
+  await plugin.onExternalSettingsChange();
+  assert.deepEqual(refreshed, [9]);
+  plugin.settings.minProbability = 0.5;
+  await plugin.saveSettings();
+  assert.equal(synced.data.maxTagsToAdd, 9);
+  assert.equal(synced.data.guidance, 'From the laptop');
+  assert.equal(synced.data.minProbability, 0.5);
+  assert.equal(synced.data.typeSafeSecretId, 'laptop-name');
+  assert.equal(plugin.credentialSnapshot().apiKey, 'mini-key');
+});
