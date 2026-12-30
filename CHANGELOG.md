@@ -4,9 +4,18 @@ Notable changes to Tag Match are documented here using the Keep a Changelog form
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-29
+
+### Changed
+
+- Each device now remembers its own API key choice instead of saving the Obsidian Secret's name in `data.json`, which can sync across devices. Because an Obsidian Secret exists only on one device and can have a different name on each, choosing a key on one device could previously leave another device without a key. Working keys keep working after the update, while any device that already shows its key as missing needs the key chosen once more.
+- The optional command-line tool (CLI) updates separately from the plugin and cannot see a key choice made after updating the plugin until the CLI is updated. Update it under **Setup → Command-line access** using **Copy update command**.
+- Preparing requests now takes less time when Tag Match considers many tags, so Obsidian stays more responsive in large vaults. The requests themselves are unchanged.
+
 ### Fixed
 
-- Preparing requests takes less time when Tag Match considers many tags, so Obsidian stays more responsive in large vaults. The requests themselves are unchanged.
+- Clearing a TypeSafe or OpenRouter key in settings (the × button) no longer writes the key in plain text to Tag Match's `data.json` in the vault. In 0.7.0 and earlier, the key remained there until the plugin next loaded, so a copy may still exist if your vault syncs or is backed up. If you cleared one of those keys and your vault is synced, backed up, or shared, consider creating a new key with the provider and revoking the old one.
+- Tag Match now loads settings that change on disk while Obsidian is open (such as through sync) as they arrive, instead of overwriting them the next time you change a setting.
 
 ## [0.7.0] - 2026-12-25
 
